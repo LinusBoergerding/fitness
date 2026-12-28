@@ -3,6 +3,7 @@
 import { alle, speichere, loesche, essenAm, einstellung, neueId } from './db.js';
 import { h, symbol, symbolKnopf, knopf, zahlFeld, feld, auswahl, bogen, frage, meldung, leer } from './ui.js';
 import { zahl, ganz, tag, plusTage, benannt, summe } from './format.js';
+import { ring } from './diagramme.js';
 
 let datum = null; // null = heute
 let ansicht = 'tag';
@@ -47,16 +48,14 @@ export async function zeige(seite, neu) {
   const rest = ziel.kcal - s.kcal;
   const springe = (n) => { const d = plusTage(t, n); datum = d === tag() ? null : d; neu(); };
 
-  // Balken: jede Farbe zeigt, wie viele Kalorien aus Protein, Kohlenhydraten und Fett kommen
-  const max = Math.max(ziel.kcal, s.kcal), teile = { p: s.p * 4, k: s.k * 4, f: s.f * 9 };
-  const faktor = s.kcal / (summe(Object.values(teile), (x) => x) || 1);
   seite.append(
     h('div', { class: 'tagwahl' }, symbolKnopf('links', 'Tag zurück', () => springe(-1)), h('b', {}, benannt(t)), symbolKnopf('rechts', 'Tag vor', () => springe(1), { disabled: t >= tag() })),
     h('section', { class: 'bilanz' },
-      h('p', { class: 'gross' }, ganz(s.kcal), h('small', {}, ` von ${ganz(ziel.kcal)} kcal`)),
-      h('div', { class: 'stange', role: 'img', 'aria-label': `${ganz(s.kcal)} von ${ganz(ziel.kcal)} Kalorien` }, ['p', 'k', 'f'].map((m) => h('i', { class: m, style: { width: `${teile[m] * faktor / max * 100}%` } }))),
-      h('p', { class: 'rest' }, rest >= 0 ? `Noch ${ganz(rest)} kcal` : `${ganz(-rest)} kcal über dem Ziel`),
-      h('dl', { class: 'makros' }, ['p', 'k', 'f'].map((m) => h('div', { class: m }, h('dt', {}, NAMEN[m]), h('dd', {}, ganz(s[m]), h('small', {}, ` / ${ganz(ziele[m])} g`)))))));
+      ring(s.kcal / ziel.kcal, `${ganz(s.kcal)} von ${ganz(ziel.kcal)} Kalorien`, h('b', {}, ganz(Math.abs(rest))), h('span', {}, rest >= 0 ? 'kcal übrig' : 'kcal drüber')),
+      h('dl', { class: 'makros' }, ['p', 'k', 'f'].map((m) => h('div', { class: m },
+        h('dt', {}, m === 'k' ? 'Carbs' : NAMEN[m]), h('dd', {}, ganz(s[m]), h('small', {}, ` / ${ganz(ziele[m])} g`)),
+        h('div', { class: 'stange' }, h('i', { style: { width: `${Math.min(100, s[m] / (ziele[m] || 1) * 100)}%` } }))))),
+      h('p', { class: 'hinweis' }, `${ganz(s.kcal)} von ${ganz(ziel.kcal)} kcal gegessen`)));
 
   const trageEin = async (name, zutaten) => {
     const e = { id: neueId(), datum: t, zeit: Date.now(), name, zutaten };

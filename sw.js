@@ -3,15 +3,14 @@
 // WICHTIG: Wenn du irgendeine Datei änderst, erhöhe hier die VERSION (1.0.0 -> 1.0.1).
 // Nur dann merkt das iPhone, dass es etwas Neues gibt.
 // Hier liegen nur Programmdateien. Deine Daten liegen in der IndexedDB und werden hier nie angefasst.
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 
 const VORSILBE = 'linus-fitness-';
 const SPEICHER = VORSILBE + VERSION;
 const DATEIEN = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
-  'js/app.js', 'js/db.js', 'js/ui.js', 'js/format.js', 'js/diagramme.js', 'js/startdaten.js',
+  'js/app.js', 'js/db.js', 'js/ui.js', 'js/format.js', 'js/diagramme.js', 'js/startdaten.js', 'js/symbole.js', 'js/figur.js',
   'js/training.js', 'js/essen.js', 'js/koerper.js', 'js/laufen.js', 'js/einstellungen.js', 'js/backup.js',
-  'fonts/barlow-condensed-latin-500-normal.woff2', 'fonts/barlow-condensed-latin-600-normal.woff2',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 

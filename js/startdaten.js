@@ -98,7 +98,6 @@ export async function legeStartdatenAn() {
       { id: 'angelegt', wert: new Date().toISOString() },
       { id: 'tagesziel', wert: { kcal: 3200, p: 160, f: 60 } },
       { id: 'laufziel', wert: { sekunden: 7200 } },
-      { id: 'farbe', wert: 'gruen' },
     ],
   });
 }

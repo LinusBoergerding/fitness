@@ -83,3 +83,12 @@ export function balken({ werte, format, beschreibung }) {
   });
   return h('div', { class: 'diagramm-kiste' }, svg);
 }
+
+// Kreis, der sich füllt. anteil: 0 bis 1 (darüber bleibt er voll), inhalt steht in der Mitte
+export function ring(anteil, beschreibung, ...inhalt) {
+  const r = 52, umfang = 2 * Math.PI * r;
+  const svg = s('svg', { viewBox: '0 0 120 120', role: 'img', 'aria-label': beschreibung });
+  svg.append(s('circle', { cx: 60, cy: 60, r, class: 'ring-grund' }));
+  if (anteil > 0) svg.append(s('circle', { cx: 60, cy: 60, r, class: 'ring-voll' + (anteil > 1.05 ? ' drueber' : ''), 'stroke-dasharray': `${Math.min(1, anteil) * umfang} ${umfang}`, transform: 'rotate(-90 60 60)' }));
+  return h('div', { class: 'ring' }, svg, h('div', {}, inhalt));
+}

@@ -6,7 +6,7 @@ import { ganz, tag, mittel } from './format.js';
 import { kohlenhydratZiel } from './essen.js';
 import { erstelle, lies, spieleEin } from './backup.js';
 
-export const FARBEN = [['gruen', 'Grün'], ['blau', 'Blau'], ['orange', 'Orange']];
+export const FARBEN = [['blau', 'Blau'], ['gruen', 'Grün'], ['orange', 'Orange'], ['violett', 'Violett']];
 export function setzeFarbe(name) { document.documentElement.dataset.farbe = name; }
 
 // Erinnerung, wenn das letzte Backup älter als 14 Tage ist
@@ -27,7 +27,7 @@ function version() {
 }
 
 export async function oeffne(neu) {
-  const ziel = await einstellung('tagesziel'), lauf = await einstellung('laufziel'), farbe = await einstellung('farbe', 'gruen');
+  const ziel = await einstellung('tagesziel'), lauf = await einstellung('laufziel'), farbe = await einstellung('akzent', 'blau');
   const zeit = { h: Math.floor(lauf.sekunden / 3600), m: Math.floor(lauf.sekunden / 60) % 60 };
   let backup = null;
 
@@ -42,7 +42,7 @@ export async function oeffne(neu) {
     k.append(
       h('h3', {}, 'Tagesziel'), h('div', { class: 'drei' }, zielFeld('kcal', 'kcal'), zielFeld('p', 'Protein (g)'), zielFeld('f', 'Fett (g)')), rest,
       h('h3', {}, 'Halbmarathon-Ziel'), h('div', { class: 'zwei' }, feld('Std.', zahlFeld(zeit.h, (n) => { zeit.h = n; }, { label: 'Stunden', ganzzahl: true })), feld('Min.', zahlFeld(zeit.m, (n) => { zeit.m = n; }, { label: 'Minuten', ganzzahl: true }))),
-      h('h3', {}, 'Farbe'), auswahl(FARBEN, document.documentElement.dataset.farbe ?? farbe, async (w) => { setzeFarbe(w); await setzeEinstellung('farbe', w); }, 'Farbe'),
+      h('h3', {}, 'Farbe'), auswahl(FARBEN, document.documentElement.dataset.farbe ?? farbe, async (w) => { setzeFarbe(w); await setzeEinstellung('akzent', w); }, 'Farbe'),
       h('h3', {}, 'Backup'),
       h('p', { class: 'hinweis' }, `${zuletzt ? `Letztes Backup: ${mittel(tag(zuletzt))}.` : 'Noch kein Backup gemacht.'} Deine Daten liegen nur auf diesem iPhone. Wenn du das App-Symbol löschst, sind sie weg.`),
       h('div', { class: 'menue' },

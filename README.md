@@ -16,9 +16,11 @@ Alle Eingaben und Bilder liegen nur in der Datenbank (IndexedDB) des Geräts.
 | `js/einstellungen.js` | Ziele, Farbe, Backup-Knöpfe |
 | `js/backup.js` | Backup schreiben und einlesen |
 | `js/db.js` | einzige Stelle, die mit der Datenbank spricht |
-| `js/ui.js` | Bausteine: Knöpfe, Felder, Fenster, Meldungen, Symbole |
+| `js/ui.js` | Bausteine: Knöpfe, Felder, Fenster, Meldungen |
 | `js/format.js` | Zahlen, Datum, Dauer |
-| `js/diagramme.js` | Linien- und Balkendiagramm |
+| `js/diagramme.js` | Linien, Balken und der Kalorienkreis |
+| `js/figur.js` | Körperfigur mit dem trainierten Muskel |
+| `js/symbole.js` | alle Symbole |
 | `js/startdaten.js` | Übungen, Pläne und Mahlzeiten für den allerersten Start |
 | `css/style.css` | Aussehen, Farben ganz oben |
 | `sw.js` | macht die App offline-fähig, enthält die Versionsnummer |
@@ -44,8 +46,8 @@ Regeln, damit keine Daten verloren gehen:
 
 1. `js/fussball.js` anlegen mit `export async function zeige(seite, neu) { ... }`
 2. In `js/app.js` importieren und in `REITER` eintragen
-3. In `js/ui.js` unter `PFADE` ein Symbol ergänzen
+3. In `js/symbole.js` ein Symbol ergänzen
 4. In `sw.js` die Datei zu `DATEIEN` hinzufügen und `VERSION` erhöhen
 5. Braucht er eine eigene Tabelle: Anleitung steht als Kommentar in `js/db.js`
 
-Schrift: Barlow Condensed, Lizenz in `fonts/LICENSE.txt`.
+Symbole: Lucide (lucide.dev), ISC-Lizenz.

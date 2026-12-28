@@ -31,7 +31,7 @@ async function zeigeGewicht(seite, neu) {
 
   seite.append(h('section', {},
     h('dl', { class: 'werte' },
-      h('div', {}, h('dt', {}, 'Schnitt diese Woche'), h('dd', {}, dieseWoche ? `${zahl(dieseWoche.schnitt, 1)} kg` : '–')),
+      h('div', {}, h('dt', {}, 'Ø diese Woche'), h('dd', {}, dieseWoche ? `${zahl(dieseWoche.schnitt, 1)} kg` : '–')),
       h('div', {}, h('dt', {}, 'Vorwoche'), h('dd', {}, vorige ? `${zahl(vorige.schnitt, 1)} kg` : '–')),
       h('div', {}, h('dt', {}, 'Unterschied'), h('dd', {}, dieseWoche && vorige ? mitVorzeichen(dieseWoche.schnitt - vorige.schnitt) : '–'))),
     knopf(heuteWert ? `Heute: ${zahl(heuteWert.kg, 2)} kg, ändern` : 'Gewicht für heute eintragen', () => gewichtEintragen(heute, eintraege, neu), 'haupt gross')));

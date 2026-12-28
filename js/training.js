@@ -4,9 +4,9 @@ import { alle, hole, speichere, loesche, einstellung, setzeEinstellung, schreibe
 import { h, symbol, symbolKnopf, knopf, zahlFeld, feld, auswahl, bogen, frage, meldung, leer } from './ui.js';
 import { zahl, ganz, tag, plusTage, montag, wochentag, WOCHE, benannt, mittel, dauer, summe } from './format.js';
 import { linie } from './diagramme.js';
+import { figur, MUSKELN, muskelVon } from './figur.js';
 
 let ansicht = 'heute';
-let gewaehlterPlan = null; // { tag, id }: gilt nur für den Tag, an dem du ihn wählst
 let uhr;
 
 // ---------- Rechnen ----------
@@ -66,39 +66,64 @@ export async function zeige(seite, neu) {
 
 const amTag = (plan, t) => plan.uebungen.filter((u) => u.nurTag == null || u.nurTag === wochentag(t));
 
+const volumenVon = (uebungen) => summe(uebungen, (u) => summe(u.saetze, (x) => (x.kg ?? 0) * (x.wdh ?? 0)));
+const saetzeVon = (uebungen) => summe(uebungen, (u) => u.saetze.length ?? u.saetze);
+const anzahl = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
+
+function planListe(liste, uebungen, trainings, neu) {
+  return h('ul', { class: 'liste' }, liste.map((e) => {
+    const u = uebungen.get(e.uebungId), letzte = einheiten(trainings, e.uebungId)[0];
+    return h('li', {}, h('button', { type: 'button', class: 'listenzeile', onclick: () => uebungsDetail(e.uebungId, neu) },
+      figur(u), h('span', { class: 'mitte' }, h('b', {}, u?.name ?? 'Unbekannte Übung'), h('small', {}, letzte ? letzte.saetze.map((x) => satzText(x, u)).join('   ') : 'Noch keine Werte')),
+      h('span', { class: 'wert' }, `${e.saetze}×`)));
+  }));
+}
+
 function zeigePlaene(inhalt, neu, { uebungen, plaene, trainings }) {
-  const heute = tag();
-  const planHeute = plaene.find((p) => p.tage.includes(wochentag(heute)));
-  if (gewaehlterPlan?.tag !== heute) gewaehlterPlan = null;
-  const plan = plaene.find((p) => p.id === gewaehlterPlan?.id) ?? planHeute;
-  const waehle = (id) => { gewaehlterPlan = { tag: heute, id }; neu(); };
+  const heute = tag(), start = montag(heute);
+  const plan = plaene.find((p) => p.tage.includes(wochentag(heute)));
+  const dieseWoche = trainings.filter((t) => tag(t.start) >= start), heuteFertig = trainings.some((t) => tag(t.start) === heute);
 
-  const start = montag(heute);
-  inhalt.append(h('div', { class: 'woche' }, WOCHE.map(([nr, name], i) => {
-    const datum = plusTage(start, i), p = plaene.find((x) => x.tage.includes(nr));
-    const fertig = trainings.some((t) => tag(t.start) === datum);
-    return h('div', { class: 'wochentag' + (datum === heute ? ' heute' : '') },
-      h('span', {}, name), h('b', {}, fertig ? symbol('haken') : p?.name ?? 'frei'));
-  })));
-
-  inhalt.append(h('div', { class: 'chips', role: 'group', 'aria-label': 'Plan wählen' },
-    plaene.map((p) => h('button', { type: 'button', 'aria-pressed': String(p === plan), onclick: () => waehle(p.id) }, p.name)),
-    h('button', { type: 'button', 'aria-label': 'Neuer Plan', onclick: () => planBearbeiten({ id: neueId(), name: '', tage: [], uebungen: [], reihe: plaene.length }, neu, true) }, symbol('plus'))));
-
-  if (!plan) {
-    inhalt.append(h('section', { class: 'frei' }, h('h2', {}, 'Heute ist frei'), h('p', {}, 'Wenn du trotzdem trainieren willst, wähle oben einen Plan.')));
-    return;
-  }
-  const liste = amTag(plan, heute);
   inhalt.append(h('section', {},
-    h('div', { class: 'zeile' }, h('h2', {}, plan.name), knopf('Bearbeiten', () => planBearbeiten(plan, neu), 'leise')),
-    liste.length ? h('ul', { class: 'liste' }, liste.map((e) => {
-      const u = uebungen.get(e.uebungId), letzte = einheiten(trainings, e.uebungId)[0];
-      return h('li', {}, h('button', { type: 'button', class: 'listenzeile', onclick: () => uebungsDetail(e.uebungId, neu) },
-        h('span', {}, h('b', {}, u?.name ?? 'Unbekannte Übung'), h('small', {}, letzte ? letzte.saetze.map((s) => satzText(s, u)).join('   ') : 'Noch keine Werte')),
-        h('span', { class: 'wert' }, `${e.saetze} ${e.saetze === 1 ? 'Satz' : 'Sätze'}`)));
-    })) : leer('Dieser Plan hat für heute keine Übungen. Tippe auf „Bearbeiten“, um welche hinzuzufügen.')));
-  inhalt.append(h('div', { class: 'daumen' }, knopf(`${plan.name} starten`, () => starte(plan, neu), 'haupt gross')));
+    h('div', { class: 'woche' }, WOCHE.map(([nr, name], i) => {
+      const datum = plusTage(start, i), p = plaene.find((x) => x.tage.includes(nr)), fertig = trainings.some((t) => tag(t.start) === datum);
+      return h('div', { class: 'wochentag' + (datum === heute ? ' heute' : '') + (fertig ? ' fertig' : '') },
+        h('span', {}, name), h('i', {}, fertig ? symbol('haken') : Number(datum.slice(8))), h('small', {}, p?.name ?? 'Frei'));
+    })),
+    h('dl', { class: 'werte' },
+      h('div', {}, h('dt', {}, 'Trainings'), h('dd', {}, dieseWoche.length)),
+      h('div', {}, h('dt', {}, 'Sätze'), h('dd', {}, summe(dieseWoche, (t) => saetzeVon(t.uebungen)))),
+      h('div', {}, h('dt', {}, 'Volumen'), h('dd', {}, `${ganz(summe(dieseWoche, (t) => volumenVon(t.uebungen)))} kg`)))));
+
+  if (plan) {
+    const liste = amTag(plan, heute);
+    inhalt.append(h('section', { class: 'heute' },
+      h('div', { class: 'zeile' }, h('div', {}, h('p', { class: 'hinweis' }, heuteFertig ? 'Heute schon trainiert' : 'Heute dran'), h('h2', {}, plan.name)),
+        symbolKnopf('stift', `${plan.name} bearbeiten`, () => planBearbeiten(plan, neu))),
+      liste.length ? [
+        h('p', { class: 'hinweis' }, `${anzahl(liste.length, 'Übung', 'Übungen')}, ${anzahl(saetzeVon(liste), 'Satz', 'Sätze')}`),
+        knopf(`${plan.name} starten`, () => starte(plan, neu), heuteFertig ? 'gross' : 'haupt gross'),
+        planListe(liste, uebungen, trainings, neu),
+      ] : leer('Dieser Plan hat für heute keine Übungen. Tippe auf den Stift, um welche hinzuzufügen.')));
+  } else inhalt.append(h('section', { class: 'frei' }, symbol('mond'), h('div', {}, h('h2', {}, 'Heute ist frei'), h('p', { class: 'hinweis' }, 'Erhol dich. Wenn du trotzdem willst, starte unten einen Plan.'))));
+
+  inhalt.append(h('div', { class: 'zeile ueberschrift' }, h('h2', {}, plan ? 'Weitere Pläne' : 'Deine Pläne'),
+    symbolKnopf('plus', 'Neuer Plan', () => planBearbeiten({ id: neueId(), name: '', tage: [], uebungen: [], reihe: plaene.length }, neu, true))));
+  for (const p of plaene.filter((x) => x !== plan)) {
+    const liste = amTag(p, heute), tage = WOCHE.filter(([nr]) => p.tage.includes(nr)).map(([, name]) => name).join(', ');
+    inhalt.append(h('section', { class: 'plankarte' },
+      h('button', { type: 'button', class: 'planinfo', 'aria-label': `${p.name} ansehen`, onclick: () => planAnsehen(p, liste, uebungen, trainings, neu) },
+        h('h3', {}, p.name, tage && h('small', {}, tage)),
+        h('p', { class: 'hinweis kurz' }, liste.map((e) => uebungen.get(e.uebungId)?.name).join(', ') || 'Noch keine Übungen')),
+      knopf('Starten', () => starte(p, neu), 'ton')));
+  }
+}
+
+function planAnsehen(plan, liste, uebungen, trainings, neu) {
+  bogen(plan.name, (k, f, zu) => {
+    k.append(liste.length ? planListe(liste, uebungen, trainings, neu) : leer('Dieser Plan hat für heute keine Übungen.'));
+    f.append(knopf('Bearbeiten', () => { zu(); planBearbeiten(plan, neu); }), liste.length > 0 && knopf(`${plan.name} starten`, () => { zu(); starte(plan, neu); }, 'haupt'));
+  });
 }
 
 async function starte(plan, neu) {
@@ -117,15 +142,23 @@ function zeigeAktiv(seite, neu, { uebungen, plaene, trainings, aktiv }) {
   const sichere = () => setzeEinstellung('aktivesTraining', aktiv);
   const sichereUndNeu = async () => { await sichere(); neu(); };
 
-  const zeit = h('b', { class: 'uhr' }), pause = h('span', {});
+  const zeit = h('dd'), pause = h('dd'), volumen = h('dd'), saetze = h('dd');
   const tick = () => {
     if (!zeit.isConnected) return clearInterval(uhr);
     zeit.textContent = dauer((Date.now() - new Date(aktiv.start)) / 1000);
-    pause.textContent = aktiv.letzterSatz ? `Pause ${dauer((Date.now() - aktiv.letzterSatz) / 1000)}` : 'Noch kein Satz';
+    pause.textContent = aktiv.letzterSatz ? dauer((Date.now() - aktiv.letzterSatz) / 1000) : '–';
   };
+  const zaehle = () => {
+    const fertig = aktiv.uebungen.map((u) => ({ saetze: u.saetze.filter((x) => x.fertig) }));
+    volumen.textContent = `${ganz(volumenVon(fertig))} kg`;
+    saetze.textContent = `${saetzeVon(fertig)}/${saetzeVon(aktiv.uebungen)}`;
+  };
+  const wert = (name, dd) => h('div', {}, h('dt', {}, name), dd);
   seite.replaceChildren(h('div', { class: 'laufkopf' },
-    h('div', {}, h('h2', {}, aktiv.name), aktiv.bearbeitet ? h('span', {}, `Training vom ${mittel(tag(aktiv.start))}`) : h('p', {}, zeit, pause)),
-    knopf(aktiv.bearbeitet ? 'Fertig' : 'Beenden', () => beenden(aktiv, plaene, neu), 'haupt')));
+    h('div', { class: 'zeile' }, h('div', {}, h('h2', {}, aktiv.name), aktiv.bearbeitet && h('span', { class: 'hinweis' }, `Training vom ${mittel(tag(aktiv.start))}`)),
+      knopf(aktiv.bearbeitet ? 'Fertig' : 'Beenden', () => beenden(aktiv, plaene, neu), 'haupt')),
+    h('dl', { class: 'werte' }, !aktiv.bearbeitet && [wert('Dauer', zeit), wert('Pause', pause)], wert('Volumen', volumen), wert('Sätze', saetze))));
+  zaehle();
   if (!aktiv.bearbeitet) { tick(); uhr = setInterval(tick, 1000); }
 
   aktiv.uebungen.forEach((eintrag, nr) => {
@@ -136,7 +169,7 @@ function zeigeAktiv(seite, neu, { uebungen, plaene, trainings, aktiv }) {
     const zeilen = eintrag.saetze.map((satz, i) => {
       const alt = letzte?.saetze[i];
       const zeile = h('div', { class: 'satz' + (satz.fertig ? ' fertig' : '') });
-      const eingabe = (name, label, opt) => zahlFeld(satz[name], (n) => { satz[name] = n; sichere(); }, { label: `${label}, Satz ${i + 1}, ${u?.name}`, platzhalter: alt?.[name] != null ? zahl(alt[name], 2) : '', ...opt });
+      const eingabe = (name, label, opt) => zahlFeld(satz[name], (n) => { satz[name] = n; sichere(); zaehle(); }, { label: `${label}, Satz ${i + 1}, ${u?.name}`, platzhalter: alt?.[name] != null ? zahl(alt[name], 2) : '', ...opt });
       const felder = zeitArt
         ? { sek: eingabe('sek', 'Sekunden', { ganzzahl: true }) }
         : { kg: eingabe('kg', 'Gewicht in kg'), wdh: eingabe('wdh', 'Wiederholungen', { ganzzahl: true }) };
@@ -165,7 +198,7 @@ function zeigeAktiv(seite, neu, { uebungen, plaene, trainings, aktiv }) {
           zeile.classList.toggle('fertig', satz.fertig);
           zeile.classList.toggle('rekord', !!satz.rekord);
           haken.setAttribute('aria-pressed', String(satz.fertig));
-          sichere();
+          sichere(); zaehle();
           if (!aktiv.bearbeitet) tick();
         },
       }, symbol('haken'));
@@ -176,18 +209,18 @@ function zeigeAktiv(seite, neu, { uebungen, plaene, trainings, aktiv }) {
     });
 
     seite.append(h('section', { class: 'uebung' },
-      h('div', { class: 'zeile' }, h('h3', {}, u?.name ?? 'Unbekannte Übung'), symbolKnopf('mehr', `Optionen für ${u?.name}`, () => optionen(nr))),
+      h('div', { class: 'uebungskopf' }, figur(u), h('h3', {}, u?.name ?? 'Unbekannte Übung'), symbolKnopf('mehr', `Optionen für ${u?.name}`, () => optionen(nr))),
       u?.notiz && h('p', { class: 'notiz' }, u.notiz),
       h('div', { class: 'satz titel' + (zeitArt ? ' zeit' : '') }, h('span', {}, 'Satz'), h('span', {}, 'Zuletzt'), ...(zeitArt ? [h('span', {}, 'Sekunden')] : [h('span', {}, 'kg'), h('span', {}, 'Wdh.')]), h('span')),
       zeilen,
       h('div', { class: 'satzknoepfe' },
-        knopf('Satz weniger', async () => {
+        h('button', { type: 'button', class: 'knopf', 'aria-label': 'Letzten Satz entfernen', disabled: !eintrag.saetze.length, onclick: async () => {
           const letzter = eintrag.saetze.at(-1);
           if (!letzter) return;
           if (letzter.fertig && !await frage('Satz entfernen?', 'Der letzte Satz ist schon abgehakt.', 'Entfernen', true)) return;
           eintrag.saetze.pop(); sichereUndNeu();
-        }, 'leise'),
-        knopf('Satz mehr', () => { eintrag.saetze.push({ kg: null, wdh: null, sek: null, fertig: false }); sichereUndNeu(); }, 'leise'))));
+        } }, symbol('minus')),
+        h('button', { type: 'button', class: 'knopf', onclick: () => { eintrag.saetze.push({ kg: null, wdh: null, sek: null, fertig: false }); sichereUndNeu(); } }, symbol('plus'), 'Satz hinzufügen'))));
   });
 
   function optionen(nr) {
@@ -209,7 +242,7 @@ function zeigeAktiv(seite, neu, { uebungen, plaene, trainings, aktiv }) {
     const letzte = einheiten(trainings, id)[0];
     aktiv.uebungen.push({ uebungId: id, nurTag: null, saetze: Array.from({ length: letzte?.saetze.length || 2 }, () => ({ kg: null, wdh: null, sek: null, fertig: false })) });
     sichereUndNeu();
-  }))));
+  }), 'ton')));
 }
 
 function beenden(aktiv, plaene, neu) {
@@ -288,7 +321,6 @@ async function planBearbeiten(original, neu, istNeu = false) {
       // Ein Wochentag gehört immer nur zu einem Plan
       const andere = (await alle('plaene')).filter((p) => p.id !== plan.id).map((p) => ({ ...p, tage: p.tage.filter((t) => !plan.tage.includes(t)) }));
       await schreibeAlles({ plaene: [...andere, { ...plan, name: plan.name.trim() }] });
-      gewaehlterPlan = { tag: tag(), id: plan.id };
       zu(); neu();
     }, 'haupt'));
   });
@@ -300,18 +332,20 @@ async function uebungWaehlen(waehle) {
     const uebungen = (await alle('uebungen')).filter((u) => !u.archiviert).sort((a, b) => a.name.localeCompare(b.name, 'de'));
     const liste = h('ul', { class: 'liste' });
     const fuelle = () => liste.replaceChildren(...uebungen.filter((u) => u.name.toLowerCase().includes(suche.toLowerCase()))
-      .map((u) => h('li', {}, h('button', { type: 'button', class: 'listenzeile', onclick: () => { zu(); waehle(u.id); } }, h('b', {}, u.name)))));
+      .map((u) => h('li', {}, h('button', { type: 'button', class: 'listenzeile', onclick: () => { zu(); waehle(u.id); } }, figur(u), h('b', { class: 'mitte' }, u.name)))));
     k.append(h('input', { type: 'search', placeholder: 'Übung suchen', 'aria-label': 'Übung suchen', oninput: (e) => { suche = e.target.value; fuelle(); } }), liste);
     fuelle();
     f.append(knopf('Neue Übung anlegen', () => neueUebung(suche, (id) => { zu(); waehle(id); }), 'haupt'));
   });
 }
 
+const muskelWahl = (u) => feld('Muskel', h('select', { onchange: (e) => { u.muskel = e.target.value; } }, Object.entries(MUSKELN).map(([id, [name]]) => h('option', { value: id, selected: muskelVon(u) === id }, name))));
+
 function neueUebung(name, fertig) {
-  const u = { id: neueId(), name, art: 'gewicht', notiz: '' };
+  const u = { id: neueId(), name, art: 'gewicht', notiz: '', muskel: 'ganz' };
   bogen('Neue Übung', (k, f, zu) => {
     k.append(feld('Name', h('input', { type: 'text', value: name, oninput: (e) => { u.name = e.target.value; } })),
-      auswahl([['gewicht', 'Gewicht und Wdh.'], ['zeit', 'Sekunden']], u.art, (w) => { u.art = w; }, 'Art'));
+      auswahl([['gewicht', 'Gewicht und Wdh.'], ['zeit', 'Sekunden']], u.art, (w) => { u.art = w; }, 'Art'), muskelWahl(u));
     f.append(knopf('Übung anlegen', async () => {
       if (!u.name.trim()) return meldung('Gib der Übung zuerst einen Namen.');
       await speichere('uebungen', { ...u, name: u.name.trim() }); zu(); fertig(u.id);
@@ -321,17 +355,38 @@ function neueUebung(name, fertig) {
 
 // ---------- Verlauf und Übungen ----------
 
+// Wie viele Übungen haben in welchem Training einen neuen Bestwert gebracht? Map: Trainings-id -> Anzahl
+function zaehleRekorde(trainings, uebungen) {
+  const beste = new Map(), rekorde = new Map();
+  for (const t of [...trainings].reverse()) for (const e of t.uebungen) {
+    const u = uebungen.get(e.uebungId), satz = besterSatz([{ ...e, start: t.start }], u);
+    if (!satz) continue;
+    const schluessel = `${e.uebungId}${!!satz.kg}`, vorher = beste.get(schluessel), jetzt = wertung(satz, u);
+    if (vorher != null && jetzt > vorher + 1e-9) rekorde.set(t.id, (rekorde.get(t.id) ?? 0) + 1);
+    beste.set(schluessel, Math.max(vorher ?? 0, jetzt));
+  }
+  return rekorde;
+}
+
 function zeigeVerlauf(inhalt, neu, { uebungen, trainings }) {
   if (!trainings.length) return inhalt.append(leer('Noch kein Training gespeichert. Starte unter „Pläne“ dein erstes.'));
-  inhalt.append(h('ul', { class: 'liste' }, trainings.map((t) => h('li', {},
-    h('button', { type: 'button', class: 'listenzeile', onclick: () => trainingsDetail(t, uebungen, neu) },
-      h('span', {}, h('b', {}, t.name), h('small', {}, mittel(tag(t.start)) === mittel(tag()) ? 'Heute' : benannt(tag(t.start)))),
-      h('span', { class: 'wert' }, `${summe(t.uebungen, (u) => u.saetze.length)} Sätze`))))));
+  const rekorde = zaehleRekorde(trainings, uebungen);
+  inhalt.append(...trainings.map((t) => {
+    const minuten = Math.round((new Date(t.ende) - new Date(t.start)) / 60000), n = rekorde.get(t.id);
+    return h('section', { class: 'verlauf' }, h('button', { type: 'button', 'aria-label': `${t.name}, ${benannt(tag(t.start))}`, onclick: () => trainingsDetail(t, uebungen, neu) },
+      h('span', { class: 'zeile' }, h('b', { class: 'titel' }, t.name), h('span', { class: 'hinweis' }, benannt(tag(t.start)))),
+      h('span', { class: 'fakten' },
+        // Über 4 Stunden heißt: vergessen zu beenden. Dann lieber keine Dauer zeigen.
+        minuten > 0 && minuten <= 240 && h('span', {}, `${minuten} Min.`), h('span', {}, `${ganz(volumenVon(t.uebungen))} kg`), h('span', {}, anzahl(saetzeVon(t.uebungen), 'Satz', 'Sätze')),
+        n && h('span', { class: 'rekorde' }, symbol('pokal'), anzahl(n, 'Bestwert', 'Bestwerte'))),
+      t.uebungen.slice(0, 3).map((e) => { const u = uebungen.get(e.uebungId); return h('span', { class: 'kleinzeile' }, figur(u), `${e.saetze.length} × ${u?.name ?? 'Unbekannte Übung'}`); }),
+      t.uebungen.length > 3 && h('span', { class: 'hinweis' }, `und ${anzahl(t.uebungen.length - 3, 'weitere Übung', 'weitere Übungen')}`)));
+  }));
 }
 
 function trainingsDetail(t, uebungen, neu) {
   bogen(`${t.name}, ${mittel(tag(t.start))}`, (k, f, zu) => {
-    k.append(...t.uebungen.map((e) => { const u = uebungen.get(e.uebungId); return h('div', { class: 'detail' }, h('b', {}, u?.name ?? 'Unbekannte Übung'), h('p', {}, e.saetze.map((s) => satzTextLang(s, u)).join(', ')), e.notiz && h('p', { class: 'notiz' }, e.notiz)); }));
+    k.append(...t.uebungen.map((e) => { const u = uebungen.get(e.uebungId); return h('div', { class: 'detail mitfigur' }, figur(u), h('b', {}, u?.name ?? 'Unbekannte Übung'), h('p', {}, e.saetze.map((s) => satzTextLang(s, u)).join(', ')), e.notiz && h('p', { class: 'notiz' }, e.notiz)); }));
     f.append(knopf('Löschen', async () => {
       if (!await frage('Training löschen?', 'Das Training verschwindet auch aus Verlauf und Bestwerten.', 'Löschen', true)) return;
       await loesche('trainings', t.id); zu(); neu();
@@ -347,7 +402,7 @@ function zeigeUebungen(inhalt, neu, { uebungen, trainings }) {
     .sort((a, b) => (b.e.length > 0) - (a.e.length > 0) || a.u.name.localeCompare(b.u.name, 'de'));
   inhalt.append(h('ul', { class: 'liste' }, liste.map(({ u, e }) => h('li', {},
     h('button', { type: 'button', class: 'listenzeile', onclick: () => uebungsDetail(u.id, neu) },
-      h('b', {}, u.name), h('span', { class: 'wert' }, e.length ? satzTextLang(besterSatz(e, u), u) : '–'))))),
+      figur(u), h('b', { class: 'mitte' }, u.name), h('span', { class: 'wert' }, e.length ? satzTextLang(besterSatz(e, u), u) : '–'))))),
   h('div', { class: 'menue' }, knopf('Neue Übung anlegen', () => neueUebung('', neu))));
 }
 
@@ -372,6 +427,7 @@ async function uebungsDetail(id, neu) {
     } else k.append(leer('Noch keine Werte. Sie erscheinen nach dem ersten Training mit dieser Übung.'));
     k.append(
       feld('Name', h('input', { type: 'text', value: u.name, oninput: (e) => { u.name = e.target.value; } })),
+      muskelWahl(u),
       feld('Notiz', h('textarea', { rows: 3, value: u.notiz ?? '', oninput: (e) => { u.notiz = e.target.value; } }), 'Steht im Training unter dem Namen, zum Beispiel deine Sitzeinstellung.'),
       liste.length > 0 && h('h3', {}, 'Verlauf'),
       ...liste.slice(0, 60).map((e) => h('div', { class: 'detail' }, h('b', {}, mittel(tag(e.start))), h('p', {}, e.saetze.map((s) => satzTextLang(s, u)).join(', ')), e.notiz && h('p', { class: 'notiz' }, e.notiz))));

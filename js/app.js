@@ -11,7 +11,7 @@ import * as koerper from './koerper.js';
 import * as laufen from './laufen.js';
 
 // Neuer Reiter? Datei mit "export async function zeige(seite, neu)" anlegen, hier eintragen
-// und den Dateinamen in sw.js ergänzen. Das Symbol steht in js/ui.js unter PFADE.
+// und den Dateinamen in sw.js ergänzen. Das Symbol (gleicher Name wie die id) kommt in js/symbole.js.
 const REITER = [
   { id: 'training', name: 'Training', modul: training },
   { id: 'essen', name: 'Essen', modul: essen },
@@ -57,7 +57,7 @@ async function starteServiceWorker() {
 
 try {
   await legeStartdatenAn();
-  setzeFarbe(await einstellung('farbe', 'gruen'));
+  setzeFarbe(await einstellung('akzent', 'blau'));
   await zeige();
   navigator.storage?.persist?.(); // bittet iOS, die Daten nicht automatisch aufzuräumen
   const nachricht = sessionStorage.getItem('nachricht');

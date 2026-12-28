@@ -1,6 +1,7 @@
 // Bausteine für die Oberfläche: Elemente, Eingabefelder, Bögen (Fenster von unten), Meldungen.
 
 import { liesZahl, zahl } from './format.js';
+import { SYMBOLE } from './symbole.js';
 
 // h('button', { class: 'knopf', onclick: ... }, 'Text') erzeugt ein HTML-Element.
 export function h(name, eigenschaften = {}, ...kinder) {
@@ -16,24 +17,12 @@ export function h(name, eigenschaften = {}, ...kinder) {
   return el;
 }
 
-const PFADE = {
-  training: 'M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12',
-  essen: 'M7 3v7a2.5 2.5 0 0 1-5 0V3M4.5 3v18M20 21V3c-3 1-5 4-5 8v3h5',
-  koerper: 'M12 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M5 10l5-1h4l5 1M10 9v6l-1 7M14 9v6l1 7',
-  laufen: 'M15 5.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4M5 11l4-4 5 1-3 6 4 3v5M11 14l-2 4H4M13 9l3 3h4',
-  zahnrad: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
-  haken: 'M5 12.5l5 5L20 7', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', kreuz: 'M6 6l12 12M18 6L6 18',
-  hoch: 'M6 15l6-6 6 6', runter: 'M6 9l6 6 6-6', links: 'M15 5l-7 7 7 7', rechts: 'M9 5l7 7-7 7',
-  mehr: 'M5 12h.01M12 12h.01M19 12h.01',
-};
 export function symbol(name) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('class', 'symbol' + (name === 'mehr' ? ' punkte' : ''));
+  svg.setAttribute('class', 'symbol');
   svg.setAttribute('aria-hidden', 'true');
-  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  p.setAttribute('d', PFADE[name]);
-  svg.append(p);
+  svg.innerHTML = SYMBOLE[name]; // feste Zeichnungen aus symbole.js
   return svg;
 }
 
