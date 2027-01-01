@@ -2,11 +2,13 @@
 // Jeder "Speicher" ist wie eine Tabelle, jeder Eintrag hat ein Feld "id".
 
 const NAME = 'linus-fitness';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
+const NEU_IN_2 = ['vorsaetze', 'termine', 'masse', 'erholung'];
 export const SPEICHER = [
   'einstellungen', 'uebungen', 'plaene', 'trainings',
   'lebensmittel', 'mahlzeiten', 'essen', 'gewicht', 'fotos', 'laeufe',
+  ...NEU_IN_2,
 ];
 
 let verbindung = null;
@@ -16,15 +18,16 @@ function oeffnen() {
     const anfrage = indexedDB.open(NAME, DB_VERSION);
     anfrage.onupgradeneeded = (e) => {
       const db = anfrage.result;
-      // Neue Tabellen später so ergänzen: DB_VERSION auf 2 setzen, Namen oben in SPEICHER eintragen
-      // und hier "if (e.oldVersion < 2) { db.createObjectStore(...) }" anhängen.
+      // Neue Tabellen so ergänzen wie NEU_IN_2: DB_VERSION erhöhen, Namen oben in SPEICHER eintragen
+      // und hier "if (e.oldVersion < 3) ..." anhängen.
       // Bestehende Tabellen nie löschen, dann bleiben alle Daten bei Updates erhalten.
       if (e.oldVersion < 1) {
-        for (const s of SPEICHER) {
+        for (const s of SPEICHER.filter((x) => !NEU_IN_2.includes(x))) {
           const tabelle = db.createObjectStore(s, { keyPath: 'id' });
           if (s === 'essen') tabelle.createIndex('datum', 'datum');
         }
       }
+      if (e.oldVersion < 2) for (const s of NEU_IN_2) db.createObjectStore(s, { keyPath: 'id' });
     };
     anfrage.onsuccess = () => {
       const db = anfrage.result;
@@ -62,11 +65,11 @@ export const loesche = (s, id) => vorgang(s, 'readwrite', (t) => { t.objectStore
 export const essenAm = (datum) => vorgang('essen', 'readonly', (t) => t.objectStore('essen').index('datum').getAll(datum));
 
 // Schreibt viele Einträge auf einmal: entweder klappt alles oder es ändert sich nichts.
-// daten = { trainings: [...], uebungen: [...] }, leeren = true ersetzt den gesamten Bestand.
+// daten = { trainings: [...], uebungen: [...] }, leeren = true ersetzt alle Tabellen, die in daten vorkommen.
 export function schreibeAlles(daten, leeren = false) {
   return vorgang(SPEICHER, 'readwrite', (t) => {
     for (const s of SPEICHER) {
-      if (leeren) t.objectStore(s).clear();
+      if (leeren && daten[s]) t.objectStore(s).clear();
       for (const eintrag of daten[s] ?? []) t.objectStore(s).put(eintrag);
     }
   });

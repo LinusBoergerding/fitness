@@ -20,7 +20,7 @@ export function satzText(satz, uebung) {
   if (satz.wdh == null) return '–';
   return satz.kg ? `${zahl(satz.kg, 2)} × ${satz.wdh}` : `${satz.wdh} Wdh.`;
 }
-const satzTextLang = (satz, uebung) => satz?.kg && !istZeit(uebung) ? `${zahl(satz.kg, 2)} kg × ${satz.wdh}` : satzText(satz, uebung);
+export const satzTextLang = (satz, uebung) => satz?.kg && !istZeit(uebung) ? `${zahl(satz.kg, 2)} kg × ${satz.wdh}` : satzText(satz, uebung);
 
 // Vergleichswert eines Satzes. Mit Gewicht: geschätztes Maximum für 1 Wiederholung (Formel nach Epley).
 export function wertung(satz, uebung) {
@@ -45,6 +45,29 @@ export function besterSatz(liste, uebung, mitGewicht) {
   return saetze.reduce((a, b) => (!a || wertung(b, uebung) > wertung(a, uebung) ? b : a), null);
 }
 
+// ---------- Steigerung ----------
+
+export const STILLSTAND_AB = 3; // ab so vielen Trainings ohne Steigerung mahnt die App
+
+// Gesteigert heißt: mindestens ein Satz mit mehr Gewicht, oder mit gleichem Gewicht und mehr Wiederholungen, als derselbe Satz in den (bis zu 3) Einheiten davor.
+// saetze darf Lücken (null) haben, davor: frühere Einheiten, neueste zuerst
+export function istGesteigert(saetze, davor, uebung) {
+  return saetze.some((s, i) => {
+    if (!s) return false;
+    const alte = davor.slice(0, 3).map((e) => e.saetze[i]).filter((x) => x && !!x.kg === !!s.kg);
+    const besser = (x) => istZeit(uebung) ? s.sek > x.sek : (s.kg ?? 0) > (x.kg ?? 0) || ((s.kg ?? 0) === (x.kg ?? 0) && s.wdh > x.wdh);
+    return alte.length > 0 && alte.every(besser);
+  });
+}
+
+// Wie viele der letzten Einheiten waren ohne Steigerung? 0 = letztes Mal gesteigert, null = noch kein Vergleich möglich
+export function ohneSteigerung(frueher, uebung) {
+  if (frueher.length < 2) return null;
+  let n = 0;
+  while (n < frueher.length - 1 && !istGesteigert(frueher[n].saetze, frueher.slice(n + 1), uebung)) n++;
+  return n;
+}
+
 async function laden() {
   const [uebungen, plaene, trainings, aktiv] = await Promise.all([alle('uebungen'), alle('plaene'), alle('trainings'), einstellung('aktivesTraining')]);
   plaene.sort((a, b) => a.reihe - b.reihe);
@@ -66,9 +89,9 @@ export async function zeige(seite, neu) {
 
 const amTag = (plan, t) => plan.uebungen.filter((u) => u.nurTag == null || u.nurTag === wochentag(t));
 
-const volumenVon = (uebungen) => summe(uebungen, (u) => summe(u.saetze, (x) => (x.kg ?? 0) * (x.wdh ?? 0)));
-const saetzeVon = (uebungen) => summe(uebungen, (u) => u.saetze.length ?? u.saetze);
-const anzahl = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
+export const volumenVon = (uebungen) => summe(uebungen, (u) => summe(u.saetze, (x) => (x.kg ?? 0) * (x.wdh ?? 0)));
+export const saetzeVon = (uebungen) => summe(uebungen, (u) => u.saetze.length ?? u.saetze);
+export const anzahl = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
 
 function planListe(liste, uebungen, trainings, neu) {
   return h('ul', { class: 'liste' }, liste.map((e) => {
@@ -166,6 +189,18 @@ function zeigeAktiv(seite, neu, { uebungen, plaene, trainings, aktiv }) {
     const frueher = einheiten(trainings.filter((t) => t.start < aktiv.start), eintrag.uebungId, aktiv.id);
     const letzte = frueher[0], zeitArt = istZeit(u);
 
+    // Hinweis über den Sätzen: gesteigert, heute fällig oder nichts
+    const stillstand = ohneSteigerung(frueher, u), hinweis = h('p', { class: 'steigerung' });
+    const zeigeHinweis = () => {
+      const heute = istGesteigert(eintrag.saetze.map((x) => (x.fertig ? x : null)), frueher, u);
+      const [art, icon, text] = heute ? ['gut', 'haken', 'Heute gesteigert. Stark!']
+        : stillstand >= STILLSTAND_AB ? ['faellig', 'pfeil', `Heute muss gesteigert werden! Seit ${stillstand} Trainings keine Steigerung.`]
+          : stillstand === 0 ? ['gut', 'pfeil', 'Letztes Mal gesteigert. Weiter so!'] : [];
+      hinweis.className = `steigerung ${art ?? 'leer-hinweis'}`;
+      hinweis.replaceChildren(...(text ? [symbol(icon), h('span', {}, text)] : []));
+    };
+    if (aktiv.bearbeitet) hinweis.className = 'leer-hinweis'; else zeigeHinweis();
+
     const zeilen = eintrag.saetze.map((satz, i) => {
       const alt = letzte?.saetze[i];
       const zeile = h('div', { class: 'satz' + (satz.fertig ? ' fertig' : '') });
@@ -199,7 +234,7 @@ function zeigeAktiv(seite, neu, { uebungen, plaene, trainings, aktiv }) {
           zeile.classList.toggle('rekord', !!satz.rekord);
           haken.setAttribute('aria-pressed', String(satz.fertig));
           sichere(); zaehle();
-          if (!aktiv.bearbeitet) tick();
+          if (!aktiv.bearbeitet) { tick(); zeigeHinweis(); }
         },
       }, symbol('haken'));
       zeile.classList.toggle('rekord', !!satz.rekord);
@@ -210,7 +245,8 @@ function zeigeAktiv(seite, neu, { uebungen, plaene, trainings, aktiv }) {
 
     seite.append(h('section', { class: 'uebung' },
       h('div', { class: 'uebungskopf' }, figur(u), h('h3', {}, u?.name ?? 'Unbekannte Übung'), symbolKnopf('mehr', `Optionen für ${u?.name}`, () => optionen(nr))),
-      u?.notiz && h('p', { class: 'notiz' }, u.notiz),
+      h('button', { type: 'button', class: 'pin' + (u?.notiz ? '' : ' leise'), 'aria-label': `Notiz zu ${u?.name}`, onclick: () => notizBearbeiten(u, neu) }, symbol('nadel'), h('span', {}, u?.notiz || 'Notiz anpinnen')),
+      hinweis,
       h('div', { class: 'satz titel' + (zeitArt ? ' zeit' : '') }, h('span', {}, 'Satz'), h('span', {}, 'Zuletzt'), ...(zeitArt ? [h('span', {}, 'Sekunden')] : [h('span', {}, 'kg'), h('span', {}, 'Wdh.')]), h('span')),
       zeilen,
       h('div', { class: 'satzknoepfe' },
@@ -243,6 +279,14 @@ function zeigeAktiv(seite, neu, { uebungen, plaene, trainings, aktiv }) {
     aktiv.uebungen.push({ uebungId: id, nurTag: null, saetze: Array.from({ length: letzte?.saetze.length || 2 }, () => ({ kg: null, wdh: null, sek: null, fertig: false })) });
     sichereUndNeu();
   }), 'ton')));
+}
+
+function notizBearbeiten(u, neu) {
+  let text = u.notiz ?? '';
+  bogen(u.name, (k, f, zu) => {
+    k.append(feld('Angepinnte Notiz', h('textarea', { rows: 4, value: text, placeholder: 'Sitz 6, erst Topsatz, dann Backoff', oninput: (e) => { text = e.target.value; } }), 'Du siehst sie bei jedem Training direkt unter der Übung.'));
+    f.append(knopf('Notiz speichern', async () => { await speichere('uebungen', { ...u, notiz: text.trim() }); zu(); neu(); }, 'haupt'));
+  });
 }
 
 function beenden(aktiv, plaene, neu) {
@@ -355,14 +399,15 @@ function neueUebung(name, fertig) {
 
 // ---------- Verlauf und Übungen ----------
 
-// Wie viele Übungen haben in welchem Training einen neuen Bestwert gebracht? Map: Trainings-id -> Anzahl
-function zaehleRekorde(trainings, uebungen) {
+// Welche Übungen haben in welchem Training einen neuen Bestwert gebracht? Map: Trainings-id -> [{ u, text }]
+// trainings: neueste zuerst
+export function sammleRekorde(trainings, uebungen) {
   const beste = new Map(), rekorde = new Map();
   for (const t of [...trainings].reverse()) for (const e of t.uebungen) {
     const u = uebungen.get(e.uebungId), satz = besterSatz([{ ...e, start: t.start }], u);
     if (!satz) continue;
     const schluessel = `${e.uebungId}${!!satz.kg}`, vorher = beste.get(schluessel), jetzt = wertung(satz, u);
-    if (vorher != null && jetzt > vorher + 1e-9) rekorde.set(t.id, (rekorde.get(t.id) ?? 0) + 1);
+    if (vorher != null && jetzt > vorher + 1e-9) rekorde.set(t.id, [...(rekorde.get(t.id) ?? []), { u, text: satzTextLang(satz, u) }]);
     beste.set(schluessel, Math.max(vorher ?? 0, jetzt));
   }
   return rekorde;
@@ -370,9 +415,9 @@ function zaehleRekorde(trainings, uebungen) {
 
 function zeigeVerlauf(inhalt, neu, { uebungen, trainings }) {
   if (!trainings.length) return inhalt.append(leer('Noch kein Training gespeichert. Starte unter „Pläne“ dein erstes.'));
-  const rekorde = zaehleRekorde(trainings, uebungen);
+  const rekorde = sammleRekorde(trainings, uebungen);
   inhalt.append(...trainings.map((t) => {
-    const minuten = Math.round((new Date(t.ende) - new Date(t.start)) / 60000), n = rekorde.get(t.id);
+    const minuten = Math.round((new Date(t.ende) - new Date(t.start)) / 60000), n = rekorde.get(t.id)?.length;
     return h('section', { class: 'verlauf' }, h('button', { type: 'button', 'aria-label': `${t.name}, ${benannt(tag(t.start))}`, onclick: () => trainingsDetail(t, uebungen, neu) },
       h('span', { class: 'zeile' }, h('b', { class: 'titel' }, t.name), h('span', { class: 'hinweis' }, benannt(tag(t.start)))),
       h('span', { class: 'fakten' },
@@ -428,7 +473,7 @@ async function uebungsDetail(id, neu) {
     k.append(
       feld('Name', h('input', { type: 'text', value: u.name, oninput: (e) => { u.name = e.target.value; } })),
       muskelWahl(u),
-      feld('Notiz', h('textarea', { rows: 3, value: u.notiz ?? '', oninput: (e) => { u.notiz = e.target.value; } }), 'Steht im Training unter dem Namen, zum Beispiel deine Sitzeinstellung.'),
+      feld('Angepinnte Notiz', h('textarea', { rows: 3, value: u.notiz ?? '', oninput: (e) => { u.notiz = e.target.value; } }), 'Steht im Training unter dem Namen, zum Beispiel deine Sitzeinstellung.'),
       liste.length > 0 && h('h3', {}, 'Verlauf'),
       ...liste.slice(0, 60).map((e) => h('div', { class: 'detail' }, h('b', {}, mittel(tag(e.start))), h('p', {}, e.saetze.map((s) => satzTextLang(s, u)).join(', ')), e.notiz && h('p', { class: 'notiz' }, e.notiz))));
     f.append(knopf('Übung löschen', async () => {

@@ -4,6 +4,8 @@ import { SPEICHER, alle, schreibeAlles } from './db.js';
 
 const APP = 'linus-fitness';
 const FORMAT = 1;
+// Diese Tabellen gab es von Anfang an. Spätere dürfen in alten Backups fehlen, sie bleiben dann unverändert.
+const PFLICHT = ['einstellungen', 'uebungen', 'plaene', 'trainings', 'lebensmittel', 'mahlzeiten', 'essen', 'gewicht', 'fotos', 'laeufe'];
 
 const alsText = (foto) => new Promise((ok, fehler) => {
   const leser = new FileReader();
@@ -40,7 +42,7 @@ export async function lies(datei) {
   for (const [s, eintraege] of Object.entries(inhalt.daten)) {
     if (!SPEICHER.includes(s) || !Array.isArray(eintraege) || eintraege.some((e) => typeof e?.id !== 'string')) throw new Error('Die Datei ist beschädigt.');
   }
-  if (inhalt.art === 'backup' && SPEICHER.some((s) => !inhalt.daten[s])) throw new Error('Das Backup ist unvollständig.');
+  if (inhalt.art === 'backup' && PFLICHT.some((s) => !inhalt.daten[s])) throw new Error('Das Backup ist unvollständig.');
   try { for (const f of inhalt.daten.fotos ?? []) f.daten = alsDaten(f.daten); } catch { throw new Error('Die Bilder in der Datei sind beschädigt.'); }
   return inhalt;
 }

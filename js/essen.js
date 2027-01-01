@@ -1,9 +1,10 @@
 // Reiter "Essen": Tagesbilanz, Mahlzeiten mit einem Tipp, eigene Lebensmittel.
 
-import { alle, speichere, loesche, essenAm, einstellung, neueId } from './db.js';
+import { alle, speichere, loesche, essenAm, schreibeAlles, neueId } from './db.js';
 import { h, symbol, symbolKnopf, knopf, zahlFeld, feld, auswahl, bogen, frage, meldung, leer } from './ui.js';
 import { zahl, ganz, tag, plusTage, benannt, summe } from './format.js';
 import { ring } from './diagramme.js';
+import { ladeTagesziel, stelleGymtagUm } from './auswertung.js';
 
 let datum = null; // null = heute
 let ansicht = 'tag';
@@ -34,7 +35,7 @@ const verknuepfe = (zutaten, lebensmittel) => zutaten.flatMap((z) => { const l =
 
 export async function zeige(seite, neu) {
   const t = datum ?? tag();
-  const [eintraege, mahlzeiten, liste, ziel] = await Promise.all([essenAm(t), alle('mahlzeiten'), alle('lebensmittel'), einstellung('tagesziel')]);
+  const [eintraege, mahlzeiten, liste, ziel] = await Promise.all([essenAm(t), alle('mahlzeiten'), alle('lebensmittel'), ladeTagesziel(t)]);
   const lebensmittel = new Map(liste.map((l) => [l.id, l]));
   mahlzeiten.sort((a, b) => a.reihe - b.reihe);
   eintraege.sort((a, b) => a.zeit - b.zeit);
@@ -50,6 +51,8 @@ export async function zeige(seite, neu) {
 
   seite.append(
     h('div', { class: 'tagwahl' }, symbolKnopf('links', 'Tag zurück', () => springe(-1)), h('b', {}, benannt(t)), symbolKnopf('rechts', 'Tag vor', () => springe(1), { disabled: t >= tag() })),
+    h('button', { type: 'button', class: 'gymtag' + (ziel.gym ? ' an' : ''), 'aria-label': ziel.gym ? 'Gymtag, auf Ruhetag umstellen' : 'Ruhetag, auf Gymtag umstellen', onclick: async () => { await stelleGymtagUm(t, !ziel.gym); neu(); } },
+      symbol(ziel.gym ? 'hantel' : 'mond'), h('span', {}, h('b', {}, ziel.gym ? 'Gymtag' : 'Ruhetag'), h('small', {}, ziel.gym ? `+${ganz(ziel.extra)} kcal für dein Intra` : 'ohne Intra')), h('span', { class: 'aendern' }, 'Ändern')),
     h('section', { class: 'bilanz' },
       ring(s.kcal / ziel.kcal, `${ganz(s.kcal)} von ${ganz(ziel.kcal)} Kalorien`, h('b', {}, ganz(Math.abs(rest))), h('span', {}, rest >= 0 ? 'kcal übrig' : 'kcal drüber')),
       h('dl', { class: 'makros' }, ['p', 'k', 'f'].map((m) => h('div', { class: m },
@@ -63,6 +66,14 @@ export async function zeige(seite, neu) {
     meldung(`${name} eingetragen`, 'Rückgängig', async () => { await loesche('essen', e.id); neu(); });
   };
 
+  const kopiereVortag = async () => {
+    const vortag = await essenAm(plusTage(t, -1));
+    if (!vortag.length) return meldung('Am Vortag ist nichts eingetragen.');
+    const kopien = vortag.sort((a, b) => a.zeit - b.zeit).map((e, i) => ({ ...e, id: neueId(), datum: t, zeit: Date.now() + i }));
+    await schreibeAlles({ essen: kopien }); neu();
+    meldung(`${kopien.length} ${kopien.length === 1 ? 'Eintrag' : 'Einträge'} übernommen`, 'Rückgängig', async () => { for (const e of kopien) await loesche('essen', e.id); neu(); });
+  };
+
   seite.append(h('section', {}, h('h2', {}, 'Schnell eintragen'),
     mahlzeiten.length ? h('ul', { class: 'liste' }, mahlzeiten.map((m) => {
       const zutaten = verknuepfe(m.zutaten, lebensmittel), n = naehrwerte(zutaten);
@@ -72,7 +83,8 @@ export async function zeige(seite, neu) {
         h('button', { type: 'button', class: 'eintragen', 'aria-label': `${m.name} eintragen`, onclick: () => trageEin(m.name, zutaten) }, symbol('plus')));
     })) : leer('Noch keine Mahlzeit gespeichert. Leg unter „Mahlzeiten“ deine erste an.'),
     h('p', { class: 'hinweis' }, 'Plus trägt die Mahlzeit sofort ein. Tippe auf den Namen, um Mengen zu ändern.'),
-    h('div', { class: 'menue' }, knopf('Lebensmittel eintragen', () => lebensmittelWaehlen(liste, (z) => trageEin(z.name, [z]), neu)))));
+    h('div', { class: 'menue' }, knopf('Lebensmittel eintragen', () => lebensmittelWaehlen(liste, (z) => trageEin(z.name, [z]), neu)),
+      h('button', { type: 'button', class: 'knopf', onclick: kopiereVortag }, symbol('kopie'), 'Essen vom Vortag übernehmen'))));
 
   seite.append(h('section', {}, h('h2', {}, 'Gegessen'),
     eintraege.length ? h('ul', { class: 'liste' }, eintraege.map((e) => {

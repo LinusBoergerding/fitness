@@ -2,7 +2,7 @@
 // (Änderungen an dieser Datei haben auf eine schon benutzte App keine Wirkung.)
 // Diese Datei ist auf GitHub öffentlich. Schreib hier also nichts Privates hinein.
 
-import { schreibeAlles, einstellung } from './db.js';
+import { schreibeAlles, einstellung, setzeEinstellung } from './db.js';
 
 // id: [Name, Art]   Art "gewicht" = kg + Wiederholungen, "zeit" = Sekunden
 const UEBUNGEN = {
@@ -96,8 +96,17 @@ export async function legeStartdatenAn() {
     mahlzeiten: MAHLZEITEN.map(([id, name, z], reihe) => ({ id, name, reihe, zutaten: z.map(([lebensmittelId, menge]) => ({ lebensmittelId, menge })) })),
     einstellungen: [
       { id: 'angelegt', wert: new Date().toISOString() },
-      { id: 'tagesziel', wert: { kcal: 3200, p: 160, f: 60 } },
+      { id: 'tagesziel', wert: { kcal: 2900, p: 160, f: 60 } },
       { id: 'laufziel', wert: { sekunden: 7200 } },
     ],
   });
+}
+
+// Einmalige Anpassungen für Daten aus älteren Versionen
+export async function bringeAufStand() {
+  if (await einstellung('datenstand', 1) >= 2) return;
+  const ziel = await einstellung('tagesziel');
+  if (ziel?.kcal === 3200) await setzeEinstellung('tagesziel', { ...ziel, kcal: 2900 });
+  await setzeEinstellung('gymExtra', 114); // Intra-Workout mit 30 g Maltodextrin
+  await setzeEinstellung('datenstand', 2);
 }

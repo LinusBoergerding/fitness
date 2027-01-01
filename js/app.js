@@ -1,6 +1,6 @@
 // Start der App: baut Kopfzeile und Reiter auf und zeigt den gewählten Bereich.
 
-import { legeStartdatenAn } from './startdaten.js';
+import { legeStartdatenAn, bringeAufStand } from './startdaten.js';
 import { einstellung } from './db.js';
 import { h, symbol, symbolKnopf, meldung } from './ui.js';
 import { tag } from './format.js';
@@ -9,6 +9,8 @@ import * as training from './training.js';
 import * as essen from './essen.js';
 import * as koerper from './koerper.js';
 import * as laufen from './laufen.js';
+import * as kalender from './kalender.js';
+import { oeffneVorsaetze } from './vorsaetze.js';
 
 // Neuer Reiter? Datei mit "export async function zeige(seite, neu)" anlegen, hier eintragen
 // und den Dateinamen in sw.js ergänzen. Das Symbol (gleicher Name wie die id) kommt in js/symbole.js.
@@ -17,6 +19,7 @@ const REITER = [
   { id: 'essen', name: 'Essen', modul: essen },
   { id: 'koerper', name: 'Körper', modul: koerper },
   { id: 'laufen', name: 'Laufen', modul: laufen },
+  { id: 'kalender', name: 'Kalender', modul: kalender },
 ];
 
 let aktuell = REITER[0];
@@ -27,7 +30,7 @@ async function zeige() {
   zuletztGezeigt = tag();
   const zahnrad = symbolKnopf('zahnrad', 'Einstellungen und Backup', () => oeffne(zeige));
   if (await backupFaellig()) { zahnrad.classList.add('faellig'); zahnrad.setAttribute('aria-label', 'Einstellungen, Backup ist fällig'); }
-  document.getElementById('kopf').replaceChildren(h('h1', {}, aktuell.name), zahnrad);
+  document.getElementById('kopf').replaceChildren(h('h1', {}, aktuell.name), h('div', { class: 'kopfknoepfe' }, symbolKnopf('ziel', 'Vorsätze', oeffneVorsaetze), zahnrad));
   document.getElementById('leiste').replaceChildren(...REITER.map((r) => h('button', {
     type: 'button', 'aria-current': r === aktuell ? 'page' : null,
     onclick: () => { aktuell = r; zeige(); scrollTo(0, 0); },
@@ -57,6 +60,7 @@ async function starteServiceWorker() {
 
 try {
   await legeStartdatenAn();
+  await bringeAufStand();
   setzeFarbe(await einstellung('akzent', 'blau'));
   await zeige();
   navigator.storage?.persist?.(); // bittet iOS, die Daten nicht automatisch aufzuräumen

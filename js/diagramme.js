@@ -68,8 +68,8 @@ export function linie({ punkte, mittel = [], ziel, format, beschreibung, umgekeh
 }
 
 // werte: [{ name, y }]
-export function balken({ werte, format, beschreibung }) {
-  const achse = stufen(0, Math.max(...werte.map((w) => w.y), 1), NORMAL);
+export function balken({ werte, format, beschreibung, ziel }) {
+  const achse = stufen(0, Math.max(...werte.map((w) => w.y), ziel ?? 1), NORMAL.slice(1));
   const oben = achse.at(-1), Y = (y) => OBEN + (1 - y / oben) * (H - OBEN - UNTEN);
   const breite = (B - LINKS - RECHTS) / werte.length;
   const svg = rahmen(beschreibung);
@@ -81,6 +81,7 @@ export function balken({ werte, format, beschreibung }) {
     if (w.y) svg.append(s('rect', { x: x + 3, y: Y(w.y), width: breite - 6, height: Y(0) - Y(w.y), rx: 2, class: 'balken' }));
     if ((werte.length - 1 - i) % 3 === 0) svg.append(s('text', { x: x + breite / 2, y: H - 5, 'text-anchor': 'middle' }, w.name));
   });
+  if (ziel) svg.append(s('line', { x1: LINKS, x2: B - RECHTS, y1: Y(ziel), y2: Y(ziel), class: 'ziel' }));
   return h('div', { class: 'diagramm-kiste' }, svg);
 }
 

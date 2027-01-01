@@ -28,6 +28,7 @@ function version() {
 
 export async function oeffne(neu) {
   const ziel = await einstellung('tagesziel'), lauf = await einstellung('laufziel'), farbe = await einstellung('akzent', 'blau');
+  const extra = { kcal: await einstellung('gymExtra', 0) };
   const zeit = { h: Math.floor(lauf.sekunden / 3600), m: Math.floor(lauf.sekunden / 60) % 60 };
   let backup = null;
 
@@ -40,7 +41,7 @@ export async function oeffne(neu) {
     const zuletzt = await einstellung('letztesBackup');
 
     k.append(
-      h('h3', {}, 'Tagesziel'), h('div', { class: 'drei' }, zielFeld('kcal', 'kcal'), zielFeld('p', 'Protein (g)'), zielFeld('f', 'Fett (g)')), rest,
+      h('h3', {}, 'Tagesziel'), h('p', { class: 'hinweis' }, 'Gymtage sind die festen Tage aus deinen Plänen. An ihnen kommt das Extra dazu.'), h('div', { class: 'zwei' }, zielFeld('kcal', 'kcal'), feld('Extra am Gymtag', zahlFeld(extra.kcal, (n) => { extra.kcal = n; }, { label: 'Extra-Kalorien am Gymtag', ganzzahl: true })), zielFeld('p', 'Protein (g)'), zielFeld('f', 'Fett (g)')), rest,
       h('h3', {}, 'Halbmarathon-Ziel'), h('div', { class: 'zwei' }, feld('Std.', zahlFeld(zeit.h, (n) => { zeit.h = n; }, { label: 'Stunden', ganzzahl: true })), feld('Min.', zahlFeld(zeit.m, (n) => { zeit.m = n; }, { label: 'Minuten', ganzzahl: true }))),
       h('h3', {}, 'Farbe'), auswahl(FARBEN, document.documentElement.dataset.farbe ?? farbe, async (w) => { setzeFarbe(w); await setzeEinstellung('akzent', w); }, 'Farbe'),
       h('h3', {}, 'Backup'),
@@ -56,7 +57,7 @@ export async function oeffne(neu) {
       if (!(ziel.kcal > 0) || ziel.p == null || ziel.f == null) return meldung('Trag Kalorien, Protein und Fett ein.');
       if (ziel.p * 4 + ziel.f * 9 > ziel.kcal) return meldung('Protein und Fett ergeben schon mehr Kalorien als dein Ziel.');
       if (sekunden < 3600) return meldung('Trag eine Zielzeit ab 1 Stunde ein.');
-      await setzeEinstellung('tagesziel', ziel); await setzeEinstellung('laufziel', { sekunden });
+      await setzeEinstellung('tagesziel', ziel); await setzeEinstellung('gymExtra', extra.kcal ?? 0); await setzeEinstellung('laufziel', { sekunden });
       zu(); neu(); meldung('Ziele gespeichert');
     }, 'haupt'));
 
@@ -78,7 +79,7 @@ export async function oeffne(neu) {
   async function importiere(datei) {
     try {
       const inhalt = await lies(datei), n = (s) => inhalt.daten[s]?.length ?? 0;
-      const mengen = [['trainings', 'Trainings'], ['essen', 'Essenseinträge'], ['gewicht', 'Gewichtswerte'], ['fotos', 'Bilder'], ['laeufe', 'Läufe']].filter(([s]) => n(s)).map(([s, t]) => `${n(s)} ${t}`).join(', ') || 'keine Einträge';
+      const mengen = [['trainings', 'Trainings'], ['essen', 'Essenseinträge'], ['gewicht', 'Gewichtswerte'], ['fotos', 'Bilder'], ['laeufe', 'Läufe'], ['vorsaetze', 'Vorsätze'], ['termine', 'Termine'], ['masse', 'Körpermaße'], ['erholung', 'Erholungswerte']].filter(([s]) => n(s)).map(([s, t]) => `${n(s)} ${t}`).join(', ') || 'keine Einträge';
       const ganzes = inhalt.art === 'backup';
       const ok = ganzes
         ? await frage('Backup einspielen?', `Das Backup vom ${mittel(tag(inhalt.erstellt))} enthält ${mengen}. Alles, was gerade in der App ist, wird dadurch ersetzt.`, 'Alles ersetzen', true)

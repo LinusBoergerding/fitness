@@ -13,6 +13,9 @@ Alle Eingaben und Bilder liegen nur in der Datenbank (IndexedDB) des Geräts.
 | `js/essen.js` | Reiter Essen |
 | `js/koerper.js` | Reiter Körper |
 | `js/laufen.js` | Reiter Laufen |
+| `js/kalender.js` | Reiter Kalender: Monat mit Terminen, Jahr, Wochenrückblick |
+| `js/vorsaetze.js` | Vorsätze mit Fortschritt (Symbol oben rechts) |
+| `js/auswertung.js` | Gymtag, Tagesziel, Serie, Schnitte für mehrere Reiter |
 | `js/einstellungen.js` | Ziele, Farbe, Backup-Knöpfe |
 | `js/backup.js` | Backup schreiben und einlesen |
 | `js/db.js` | einzige Stelle, die mit der Datenbank spricht |
@@ -40,7 +43,7 @@ Vor größeren Änderungen in der App ein Backup machen.
 Regeln, damit keine Daten verloren gehen:
 - In `js/db.js` den Namen `linus-fitness` nie ändern und keine Tabelle löschen.
 - Repository und Benutzername nicht umbenennen. Die Daten hängen an der Internetadresse.
-- Private Dateien (Backups, Hevy-Verlauf) nie in dieses Repository laden, es ist öffentlich.
+- Private Dateien (Backups, Hevy-Verlauf, Vorsätze) nie in dieses Repository laden, es ist öffentlich.
 
 ## Neuer Reiter
 

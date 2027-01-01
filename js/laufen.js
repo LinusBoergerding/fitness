@@ -45,9 +45,11 @@ export async function zeige(seite, neu) {
       h('span', { class: 'wert' }, `${zahl(l.km, 2)} km`, h('small', {}, `${dauer(pace(l))} /km`))))))));
 }
 
+// Grundlage der Schätzung: der stärkste Lauf der letzten 8 Wochen ab 3 km
+export const besterLauf = (laeufe, heute) => laeufe.filter((l) => l.datum >= plusTage(heute, -56) && l.km >= 3).reduce((a, b) => (!a || hochrechnung(b) < hochrechnung(a) ? b : a), null);
+
 function zielKarte(laeufe, ziel, heute) {
-  // Grundlage: der stärkste Lauf der letzten 8 Wochen ab 3 km
-  const basis = laeufe.filter((l) => l.datum >= plusTage(heute, -56) && l.km >= 3).reduce((a, b) => (!a || hochrechnung(b) < hochrechnung(a) ? b : a), null);
+  const basis = besterLauf(laeufe, heute);
   const wochen = Math.round((alsDatum(ZEITRAUM[0]) - alsDatum(heute)) / 6048e5);
   const karte = h('section', { class: 'bilanz' }, h('h2', {}, `Halbmarathon unter ${dauer(ziel).replace(/:00$/, '')} Std.`),
     h('p', { class: 'hinweis' }, `Zielpace: schneller als ${dauer(Math.floor(ziel / HALBMARATHON))} /km. ` + (wochen > 0 ? `Noch ${wochen} Wochen bis Mai 2027.` : heute <= ZEITRAUM[1] ? 'Dein Zeitraum bis Ende Juli 2027 läuft.' : 'Dein Zeitraum ist vorbei.')));

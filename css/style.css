@@ -160,7 +160,8 @@ input.zahl { font-size: 20px; font-weight: 600; text-align: center; padding: 4px
 input.zahl::placeholder { font-weight: 500; }
 input.falsch { border-color: var(--gefahr); }
 .satz input.zahl { min-height: 44px; }
-.feld { display: grid; gap: 6px; min-width: 0; } .feld > span { font-size: 15px; color: var(--leise); }
+.feld { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
+input[type='date'], input[type='time'] { min-width: 0; max-width: 100%; } .feld > span { font-size: 15px; color: var(--leise); }
 .zwei, .drei, .vier { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); } .drei { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .schalter { display: flex; gap: 12px; align-items: center; min-height: 50px; } .schalter input { width: 26px; height: 26px; accent-color: var(--knopf); flex: none; }
 
@@ -227,3 +228,42 @@ input.falsch { border-color: var(--gefahr); }
   .laufkopf .werte dd { font-size: 15px; }
   .bilanz:has(.ring) { grid-template-columns: 112px minmax(0, 1fr); } .bilanz .ring b { font-size: 23px; } .bilanz .ring span { font-size: 12px; } .makros dt { font-size: 12px; } .makros dd { font-size: 14px; }
 }
+
+/* Kopfzeile, Gymtag-Zeile, angepinnte Notiz, Steigerungs-Tipp */
+.kopfknoepfe { display: flex; gap: 8px; }
+.gymtag { display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 16px; min-height: 58px; border-radius: 18px; background: var(--flaeche); }
+.gymtag > span:nth-child(2) { display: grid; flex: 1; } .gymtag > .symbol { color: var(--leise); } .gymtag.an > .symbol { color: var(--fertig); }
+.aendern { color: var(--akzent); font-size: 15px; font-weight: 600; }
+.pin { display: flex; align-items: flex-start; gap: 8px; margin-inline: 16px; padding: 9px 12px; min-height: 40px; border-radius: 12px; text-align: left; font-size: 15px; background: color-mix(in srgb, var(--gold) 14%, transparent); color: #ffe2a3; }
+.pin span { white-space: pre-line; } .pin .symbol { width: 18px; height: 18px; margin-top: 1px; }
+.pin.leise { background: none; color: var(--leise); padding-inline: 0; align-items: center; }
+.steigerung { display: flex; gap: 8px; align-items: center; margin-inline: 16px; font-size: 15px; font-weight: 600; } .steigerung .symbol { width: 18px; height: 18px; }
+.steigerung.gut { color: var(--fertig); } .steigerung.faellig { color: #fff; background: #c2410c; padding: 10px 12px; border-radius: 12px; }
+.leer-hinweis { display: none; }
+.werte dd + small { display: block; font-size: 13px; }
+.gold { color: var(--gold); }
+
+/* Kalender */
+.art-klausur, .wert.art-klausur { --farbe: #ff6f61; } .art-uni { --farbe: #5b9dff; } .art-privat { --farbe: #c08bff; } .art-sport { --farbe: #ffc53d; } .lauf { --farbe: #35c9d6; } .gymfarbe { --farbe: var(--fertig); }
+.monat { padding-inline: 10px; gap: 8px; }
+.monatsname { font-weight: 700; font-size: 19px; min-height: 44px; padding-inline: 12px; }
+.gitternetz { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 2px; text-align: center; }
+.tag { min-height: 52px; display: grid; justify-items: center; align-content: start; gap: 3px; padding-top: 3px; }
+.tag b { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 500; font-variant-numeric: tabular-nums; }
+.tag.gym b { background: color-mix(in srgb, var(--fertig) 34%, transparent); font-weight: 600; }
+.tag.heute b { color: var(--akzent); font-weight: 700; } .tag.gewaehlt b { box-shadow: inset 0 0 0 2px var(--text); } .tag.fremd { opacity: .3; }
+.punkte { display: flex; gap: 3px; height: 6px; } .punkte i { width: 6px; height: 6px; border-radius: 50%; background: var(--farbe); }
+.legende { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--leise); padding-inline: 6px; } .legende span::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; background: var(--farbe); }
+.listenzeile.termin > i { width: 4px; align-self: stretch; margin-block: 4px; border-radius: 2px; background: var(--farbe); flex: none; }
+.jahr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 14px; }
+.minimonat { text-align: left; display: grid; gap: 6px; align-content: start; } .minimonat b { font-size: 15px; } .minimonat small { color: var(--fertig); font-weight: 600; }
+.mini { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; } .mini i { aspect-ratio: 1; border-radius: 3px; background: var(--hoch); }
+.mini .nichts { background: none; } .mini .zukunft { opacity: .5; } .mini .gym { background: var(--fertig); } .mini .lauf { background: var(--farbe); } .mini .heute { box-shadow: 0 0 0 1.5px var(--text); }
+
+/* Vorsätze */
+.vorsatzkopf { display: grid; gap: 8px; } .vorsatzkopf .stange i { background: var(--fertig); }
+.vorsatz { display: flex; gap: 12px; align-items: flex-start; } .vorsatz.unter { margin-left: 42px; }
+.kaestchen { width: 30px; height: 30px; margin-top: 7px; border-radius: 9px; border: 2px solid #59606d; display: grid; place-items: center; color: transparent; flex: none; position: relative; } .kaestchen::before { content: ''; position: absolute; inset: -9px; } .kaestchen .symbol { width: 20px; stroke-width: 3; }
+.erledigt .kaestchen { background: var(--fertig); border-color: var(--fertig); color: #04240f; } .erledigt .vorsatztext b { color: var(--leise); text-decoration: line-through; }
+.vorsatztext { flex: 1; min-width: 0; min-height: 44px; text-align: left; display: grid; align-content: center; gap: 4px; } .vorsatztext .stange { display: block; margin-top: 3px; }
+@media (max-width: 374px) { .bogen-inhalt .auswahl button, #seite > .auswahl button { font-size: 14px; } .tag b { width: 32px; height: 32px; } }
