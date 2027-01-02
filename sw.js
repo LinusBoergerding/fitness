@@ -3,7 +3,7 @@
 // WICHTIG: Wenn du irgendeine Datei änderst, erhöhe hier die VERSION (1.0.0 -> 1.0.1).
 // Nur dann merkt das iPhone, dass es etwas Neues gibt.
 // Hier liegen nur Programmdateien. Deine Daten liegen in der IndexedDB und werden hier nie angefasst.
-const VERSION = '1.2.1';
+const VERSION = '1.3.2';
 
 const VORSILBE = 'linus-fitness-';
 const SPEICHER = VORSILBE + VERSION;

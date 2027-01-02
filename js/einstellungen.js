@@ -2,8 +2,8 @@
 
 import { einstellung, setzeEinstellung } from './db.js';
 import { h, knopf, zahlFeld, feld, auswahl, bogen, frage, meldung } from './ui.js';
-import { ganz, tag, mittel } from './format.js';
-import { kohlenhydratZiel } from './essen.js';
+import { tag, mittel, WOCHE } from './format.js';
+import { TAGESARTEN } from './auswertung.js';
 import { erstelle, lies, spieleEin } from './backup.js';
 
 export const FARBEN = [['blau', 'Blau'], ['gruen', 'Grün'], ['orange', 'Orange'], ['violett', 'Violett']];
@@ -28,20 +28,24 @@ function version() {
 
 export async function oeffne(neu) {
   const ziel = await einstellung('tagesziel'), lauf = await einstellung('laufziel'), farbe = await einstellung('akzent', 'blau');
-  const extra = { kcal: await einstellung('gymExtra', 0) };
+  const extra = { intra: await einstellung('gymExtra', 0), cardio: await einstellung('cardioExtra', 0) };
+  const woche = structuredClone(await einstellung('woche'));
   const zeit = { h: Math.floor(lauf.sekunden / 3600), m: Math.floor(lauf.sekunden / 60) % 60 };
   let backup = null;
 
   bogen('Einstellungen', async (k, f, zu, male) => {
-    const rest = h('p', { class: 'hinweis' });
-    const zeigeRest = () => { rest.textContent = `Kohlenhydrate: ${ganz(kohlenhydratZiel({ kcal: ziel.kcal ?? 0, p: ziel.p ?? 0, f: ziel.f ?? 0 }))} g. Sie ergeben sich aus den übrigen Kalorien.`; };
-    const zielFeld = (name, label) => feld(label, zahlFeld(ziel[name], (n) => { ziel[name] = n; zeigeRest(); }, { label, ganzzahl: true }));
-    zeigeRest();
+    const zielFeld = (name, label) => feld(label, zahlFeld(ziel[name], (n) => { ziel[name] = n; }, { label, ganzzahl: true }));
+    const extraFeld = (name, label) => feld(label, zahlFeld(extra[name], (n) => { extra[name] = n; }, { label, ganzzahl: true }));
     const datei = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: (e) => { const d = e.target.files[0]; e.target.value = ''; if (d) importiere(d); } });
     const zuletzt = await einstellung('letztesBackup');
 
     k.append(
-      h('h3', {}, 'Tagesziel'), h('p', { class: 'hinweis' }, 'Gymtage sind die festen Tage aus deinen Plänen. An ihnen kommt das Extra dazu.'), h('div', { class: 'zwei' }, zielFeld('kcal', 'kcal'), feld('Extra am Gymtag', zahlFeld(extra.kcal, (n) => { extra.kcal = n; }, { label: 'Extra-Kalorien am Gymtag', ganzzahl: true })), zielFeld('p', 'Protein (g)'), zielFeld('f', 'Fett (g)')), rest,
+      h('h3', {}, 'Tagesziel'), h('div', { class: 'zwei' }, zielFeld('p', 'Protein (g)'), zielFeld('f', 'Fett (g)'), extraFeld('intra', 'Intra am Gymtag (kcal)'), extraFeld('cardio', 'Cardio extra (kcal)')),
+      h('p', { class: 'hinweis' }, 'Kohlenhydrate ergeben sich aus den übrigen Kalorien. Hier stellst du deine normale Woche ein, Intra und Cardio kommen dazu. An Ruhetagen gibt es nie Intra.'),
+      h('div', {}, WOCHE.map(([nr, name]) => h('div', { class: 'wochenzeile' }, h('b', {}, name),
+        h('select', { 'aria-label': `Tagesart ${name}`, onchange: (e) => { woche[nr].art = e.target.value; } }, Object.entries(TAGESARTEN).map(([id, text]) => h('option', { value: id, selected: woche[nr].art === id }, text))),
+        zahlFeld(woche[nr].kcal, (n) => { woche[nr].kcal = n; }, { label: `Kalorien ${name}`, ganzzahl: true }),
+        h('label', { class: 'intra' }, h('input', { type: 'checkbox', 'aria-label': `Intra ${name}`, checked: woche[nr].intra !== false, onchange: (e) => { woche[nr].intra = e.target.checked; } }), 'Intra')))),
       h('h3', {}, 'Halbmarathon-Ziel'), h('div', { class: 'zwei' }, feld('Std.', zahlFeld(zeit.h, (n) => { zeit.h = n; }, { label: 'Stunden', ganzzahl: true })), feld('Min.', zahlFeld(zeit.m, (n) => { zeit.m = n; }, { label: 'Minuten', ganzzahl: true }))),
       h('h3', {}, 'Farbe'), auswahl(FARBEN, document.documentElement.dataset.farbe ?? farbe, async (w) => { setzeFarbe(w); await setzeEinstellung('akzent', w); }, 'Farbe'),
       h('h3', {}, 'Backup'),
@@ -54,10 +58,10 @@ export async function oeffne(neu) {
       h('p', { class: 'hinweis' }, `App-Version ${await version()}`));
     f.append(knopf('Ziele speichern', async () => {
       const sekunden = (zeit.h ?? 0) * 3600 + (zeit.m ?? 0) * 60;
-      if (!(ziel.kcal > 0) || ziel.p == null || ziel.f == null) return meldung('Trag Kalorien, Protein und Fett ein.');
-      if (ziel.p * 4 + ziel.f * 9 > ziel.kcal) return meldung('Protein und Fett ergeben schon mehr Kalorien als dein Ziel.');
+      if (ziel.p == null || ziel.f == null || Object.values(woche).some((t) => !(t.kcal > 0))) return meldung('Trag Protein, Fett und für jeden Tag Kalorien ein.');
+      if (Object.values(woche).some((t) => ziel.p * 4 + ziel.f * 9 > t.kcal)) return meldung('Protein und Fett ergeben schon mehr Kalorien als ein Tagesziel.');
       if (sekunden < 3600) return meldung('Trag eine Zielzeit ab 1 Stunde ein.');
-      await setzeEinstellung('tagesziel', ziel); await setzeEinstellung('gymExtra', extra.kcal ?? 0); await setzeEinstellung('laufziel', { sekunden });
+      await setzeEinstellung('tagesziel', ziel); await setzeEinstellung('gymExtra', extra.intra ?? 0); await setzeEinstellung('cardioExtra', extra.cardio ?? 0); await setzeEinstellung('woche', woche); await setzeEinstellung('laufziel', { sekunden });
       zu(); neu(); meldung('Ziele gespeichert');
     }, 'haupt'));
 

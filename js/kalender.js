@@ -1,9 +1,9 @@
 // Reiter "Kalender": Monat mit Terminen, Jahr mit Gymtagen und Wochenrückblick.
 
-import { alle, speichere, loesche, einstellung, neueId } from './db.js';
+import { alle, speichere, loesche, neueId } from './db.js';
 import { h, symbol, symbolKnopf, knopf, feld, auswahl, bogen, frage, meldung, leer } from './ui.js';
 import { zahl, ganz, tag, plusTage, montag, alsDatum, WOCHE, lang, kurz, benannt, dauer, summe } from './format.js';
-import { gymTage, istGymtag, serie, SERIE_AB, schnitt, inWoche } from './auswertung.js';
+import { gymTage, istGymtag, ladeTagesarten, serie, SERIE_AB, schnitt, inWoche } from './auswertung.js';
 import { sammleRekorde, volumenVon, saetzeVon, anzahl } from './training.js';
 import { naehrwerte } from './essen.js';
 import { figur } from './figur.js';
@@ -70,7 +70,7 @@ function terminBearbeiten(original, neu, istNeu = false) {
 // ---------- Monat ----------
 
 async function zeigeMonat(seite, neu) {
-  const [termine, trainings, laeufe, plaene, ausnahmen] = await Promise.all([alle('termine'), alle('trainings'), alle('laeufe'), alle('plaene'), einstellung('gymAusnahmen', {})]);
+  const [termine, trainings, laeufe, plaene, arten] = await Promise.all([alle('termine'), alle('trainings'), alle('laeufe'), alle('plaene'), ladeTagesarten()]);
   const heute = tag(), aktiv = gewaehlt ?? heute, m = monat ?? aktiv.slice(0, 7), trainiert = gymTage(trainings);
   const erster = `${m}-01`, start = montag(erster);
   const wochen = Math.ceil((tageZwischen(start, erster) + new Date(Number(m.slice(0, 4)), Number(m.slice(5)), 0).getDate()) / 7);
@@ -82,10 +82,10 @@ async function zeigeMonat(seite, neu) {
       symbolKnopf('rechts', 'Monat vor', () => springe(1))),
     h('div', { class: 'gitternetz' }, WOCHE.map(([, name]) => h('small', {}, name)),
       Array.from({ length: wochen * 7 }, (_, i) => {
-        const t = plusTage(start, i), arten = [...new Set(termine.filter((x) => istAm(x, t)).map((x) => x.art))];
+        const t = plusTage(start, i), punkte = [...new Set(termine.filter((x) => istAm(x, t)).map((x) => x.art))];
         const klasse = ['tag', t.slice(0, 7) !== m && 'fremd', t === heute && 'heute', t === aktiv && 'gewaehlt', trainiert.has(t) && 'gym'].filter(Boolean).join(' ');
-        return h('button', { type: 'button', class: klasse, 'aria-label': `${lang(t)}${trainiert.has(t) ? ', trainiert' : ''}${arten.length ? `, ${arten.map((a) => ARTEN[a]).join(', ')}` : ''}`, 'aria-pressed': String(t === aktiv), onclick: () => { gewaehlt = t; monat = t.slice(0, 7); neu(); } },
-          h('b', {}, Number(t.slice(8))), h('span', { class: 'punkte' }, laeufe.some((l) => l.datum === t) && h('i', { class: 'lauf' }), arten.map((a) => h('i', { class: `art-${a}` }))));
+        return h('button', { type: 'button', class: klasse, 'aria-label': `${lang(t)}${trainiert.has(t) ? ', trainiert' : ''}${punkte.length ? `, ${punkte.map((a) => ARTEN[a]).join(', ')}` : ''}`, 'aria-pressed': String(t === aktiv), onclick: () => { gewaehlt = t; monat = t.slice(0, 7); neu(); } },
+          h('b', {}, Number(t.slice(8))), h('span', { class: 'punkte' }, laeufe.some((l) => l.datum === t) && h('i', { class: 'lauf' }), punkte.map((a) => h('i', { class: `art-${a}` }))));
       })),
     h('p', { class: 'legende' }, h('span', { class: 'gymfarbe' }, 'Gym'), h('span', { class: 'lauf' }, 'Lauf'), Object.entries(ARTEN).map(([a, name]) => h('span', { class: `art-${a}` }, name)))));
 
@@ -94,7 +94,7 @@ async function zeigeMonat(seite, neu) {
     ...trainings.filter((x) => tag(x.start) === aktiv).map((x) => [x.name, `${anzahl(saetzeVon(x.uebungen), 'Satz', 'Sätze')}, ${ganz(volumenVon(x.uebungen))} kg`]),
     ...laeufe.filter((l) => l.datum === aktiv).map((l) => ['Lauf', `${zahl(l.km, 2)} km in ${dauer(l.sek)}`]),
   ];
-  if (aktiv >= heute && !trainiert.has(aktiv) && plan && istGymtag(aktiv, plaene, ausnahmen)) sport.push([plan.name, 'geplant']);
+  if (aktiv >= heute && !trainiert.has(aktiv) && plan && istGymtag(aktiv, arten)) sport.push([plan.name, 'geplant']);
   seite.append(h('section', {}, h('div', { class: 'zeile' }, h('h2', {}, aktiv === heute ? 'Heute' : lang(aktiv)),
     symbolKnopf('plus', 'Termin hinzufügen', () => terminBearbeiten({ id: neueId(), titel: '', art: 'uni', datum: aktiv, zeit: null, bis: null, notiz: '' }, neu, true))),
   h('ul', { class: 'liste' }, amTag.map((x) => terminZeile(x, null, () => terminBearbeiten(x, neu))),
@@ -134,7 +134,7 @@ async function zeigeJahr(seite, neu) {
 // ---------- Wochenrückblick ----------
 
 async function zeigeWoche(seite, neu) {
-  const [trainings, uebungen, essen, gewicht, laeufe, erholung, plaene, ausnahmen] = await Promise.all([...['trainings', 'uebungen', 'essen', 'gewicht', 'laeufe', 'erholung', 'plaene'].map(alle), einstellung('gymAusnahmen', {})]);
+  const [trainings, uebungen, essen, gewicht, laeufe, erholung, arten] = await Promise.all([...['trainings', 'uebungen', 'essen', 'gewicht', 'laeufe', 'erholung'].map(alle), ladeTagesarten()]);
   const heute = tag(), w = woche ?? montag(heute), vorher = plusTage(w, -7);
   trainings.sort((a, b) => b.start.localeCompare(a.start));
   const tagVon = (t) => tag(t.start);
@@ -153,7 +153,7 @@ async function zeigeWoche(seite, neu) {
       schlaf: schnitt(er, (e) => e.schlafMin), score: schnitt(er, (e) => e.score), schritte: schnitt(er, (e) => e.schritte),
     };
   };
-  const a = bilanz(w), b = bilanz(vorher), geplant = Array.from({ length: 7 }, (_, i) => plusTage(w, i)).filter((t) => istGymtag(t, plaene, ausnahmen)).length;
+  const a = bilanz(w), b = bilanz(vorher), geplant = Array.from({ length: 7 }, (_, i) => plusTage(w, i)).filter((t) => istGymtag(t, arten)).length;
   const karte = new Map(uebungen.map((u) => [u.id, u])), rekorde = sammleRekorde(trainings, karte), neueRekorde = a.tr.flatMap((t) => rekorde.get(t.id) ?? []);
 
   const diff = (x, y, stellen = 0, einheit = '') => { if (x == null || y == null) return null; const d = x - y; return Math.abs(d) < 0.5 / 10 ** stellen ? 'wie Vorwoche' : `${d > 0 ? '+' : '−'}${zahl(Math.abs(d), stellen)}${einheit}`; };

@@ -1,8 +1,8 @@
 // Reiter "Laufen": Läufe eintragen, Wochenkilometer, Pace und Halbmarathon-Ziel.
 
-import { alle, speichere, loesche, einstellung, neueId } from './db.js';
+import { alle, speichere, loesche, einstellung, schreibeAlles, neueId } from './db.js';
 import { h, knopf, zahlFeld, feld, bogen, frage, meldung, leer } from './ui.js';
-import { zahl, tag, plusTage, montag, benannt, kurz, alsDatum, dauer, summe } from './format.js';
+import { zahl, liesZahl, tag, plusTage, montag, benannt, kurz, alsDatum, dauer, summe } from './format.js';
 import { linie, balken } from './diagramme.js';
 
 export const HALBMARATHON = 21.0975;
@@ -20,7 +20,8 @@ export const istDoppelt = (a, b) => a.id !== b.id && a.datum === b.datum && Math
 export async function zeige(seite, neu) {
   const laeufe = (await alle('laeufe')).sort((a, b) => b.datum.localeCompare(a.datum));
   const { sekunden: ziel } = await einstellung('laufziel'), heute = tag();
-  seite.replaceChildren(zielKarte(laeufe, ziel, heute), h('div', { class: 'menue' }, knopf('Lauf eintragen', () => laufBearbeiten(null, laeufe, neu), 'haupt gross')));
+  seite.replaceChildren(zielKarte(laeufe, ziel, heute), h('div', { class: 'menue' }, knopf('Lauf eintragen', () => laufBearbeiten(null, laeufe, neu), 'haupt gross'),
+    knopf('Läufe aus Zwischenablage holen', () => holeLaeufe(laeufe, neu))));
   if (!laeufe.length) return seite.append(leer('Trag deinen ersten Lauf ein. Danach siehst du hier Wochenkilometer, Pace und wie nah du am Ziel bist.'));
 
   const km = (w) => summe(laeufe.filter((l) => montag(l.datum) === w), (l) => l.km);
@@ -91,5 +92,69 @@ function laufBearbeiten(alt, laeufe, neu) {
       if (laeufe.some((x) => istDoppelt(x, l)) && !await frage('Schon eingetragen?', 'Es gibt an diesem Tag schon einen fast gleichen Lauf.', 'Trotzdem speichern')) return;
       await speichere('laeufe', { ...l, puls: l.puls || null, notiz: l.notiz.trim() }); zu(); neu();
     }, 'haupt'));
+  });
+}
+
+// ---------- Läufe aus einem Kurzbefehl einfügen ----------
+
+// Erwartet pro Lauf eine Zeile:  LAUF | Beginn | Ende | Distanz | Dauer
+// Dauer darf fehlen, dann zählt Ende minus Beginn. Alle anderen Zeilen werden übersprungen.
+// Ergebnis: { laeufe: [...], unlesbar: [Zeilen] }
+export function liesLaeufe(text) {
+  const laeufe = [], unlesbar = [];
+  for (const zeile of String(text).split(/\r?\n/).filter((z) => /^\s*LAUF\s*\|/i.test(z))) {
+    const [, beginnText, endeText, distanz, dauerText] = zeile.split('|').map((x) => x.trim());
+    const beginn = liesZeitpunkt(beginnText), ende = liesZeitpunkt(endeText), km = liesDistanz(distanz);
+    const sek = liesDauer(dauerText) ?? (beginn && ende ? Math.round((ende - beginn) / 1000) : null);
+    if (!beginn || !(km > 0) || !(sek > 0) || sek / km < 120 || sek / km > 1200) { unlesbar.push(zeile.trim()); continue; }
+    laeufe.push({ id: `health-${beginn.toISOString()}`, datum: tag(beginn), km: Math.round(km * 1000) / 1000, sek, puls: null, notiz: '', quelle: 'Apple Health' });
+  }
+  return { laeufe, unlesbar };
+}
+
+// "2027-01-02T10:15:00+01:00" oder "02.01.2027, 10:15"
+function liesZeitpunkt(t) {
+  const d = /^(\d{1,2})\.(\d{1,2})\.(\d{4})\D+(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(t ?? '');
+  const datum = d ? new Date(d[3], d[2] - 1, d[1], d[4], d[5], d[6] ?? 0) : /^\d{4}-\d{2}-\d{2}T/.test(t ?? '') ? new Date(t) : null;
+  return datum && !isNaN(datum) ? datum : null;
+}
+
+// "5,02 km", "5020 m" oder nur eine Zahl (ab 200 sind es Meter)
+function liesDistanz(t) {
+  const teile = /^([\d.,]+)\s*(km|m)?\b/i.exec(t ?? '');
+  if (!teile) return null;
+  // Tausenderpunkt: "5.020,4 m" oder "5.020 m"
+  const einheit = teile[2]?.toLowerCase(), roh = /,.*$/.test(teile[1]) || einheit === 'm' && /^\d{1,3}\.\d{3}$/.test(teile[1]) ? teile[1].replace(/\./g, '') : teile[1];
+  const n = liesZahl(roh);
+  return n == null ? null : einheit === 'm' || (!einheit && n >= 200) ? n / 1000 : n;
+}
+
+// "31:20", "1:05:10", "4.308 Sek." (so kommt es aus dem Kurzbefehl) oder nur Sekunden
+function liesDauer(t) {
+  const mitEinheit = /^([\d.]+)(?:,\d+)?\s*(?:sek|sec|s)\b/i.exec(t ?? '');
+  if (mitEinheit) return Number(mitEinheit[1].replace(/\./g, '')) || null;
+  if (/^\d+(:\d{1,2}){1,2}$/.test(t ?? '')) return t.split(':').reduce((s, x) => s * 60 + Number(x), 0);
+  const n = liesZahl(t);
+  return n > 0 ? Math.round(n) : null;
+}
+
+async function holeLaeufe(vorhanden, neu) {
+  let text = '';
+  // Das iPhone fragt dabei mit einer kleinen Blase "Einsetzen" nach. Klappt es nicht, kannst du von Hand einfügen.
+  try { text = await navigator.clipboard.readText(); } catch { /* weiter mit dem Textfeld */ }
+  bogen('Läufe übernehmen', (k, f, zu, male) => {
+    const { laeufe, unlesbar } = liesLaeufe(text), frisch = [];
+    for (const l of laeufe) if (![...vorhanden, ...frisch].some((x) => x.id === l.id || istDoppelt(x, l))) frisch.push(l);
+    const da = laeufe.length - frisch.length;
+    if (!laeufe.length && !unlesbar.length) {
+      k.append(h('p', {}, 'In der Zwischenablage sind keine Läufe. Starte zuerst deinen Kurzbefehl oder füg den Text hier ein.'),
+        feld('Text aus dem Kurzbefehl', h('textarea', { rows: 5, value: text && /LAUF/i.test(text) ? text : '', onchange: (e) => { text = e.target.value; male(); } })));
+      return f.append(knopf('Prüfen', male, 'haupt'));
+    }
+    if (frisch.length) k.append(h('ul', { class: 'liste' }, frisch.map((l) => h('li', { class: 'listenzeile' }, h('b', {}, benannt(l.datum)), h('span', { class: 'wert' }, `${zahl(l.km, 2)} km`, h('small', {}, `${dauer(l.sek)}, ${dauer(pace(l))} /km`))))));
+    else k.append(h('p', {}, unlesbar.length ? 'Kein neuer Lauf gefunden.' : 'Alle Läufe sind schon in der App.'));
+    if (da && frisch.length) k.append(h('p', { class: 'hinweis' }, `${da} ${da === 1 ? 'Lauf ist' : 'Läufe sind'} schon da und ${da === 1 ? 'wird' : 'werden'} übersprungen.`));
+    if (unlesbar.length) k.append(h('p', { class: 'hinweis' }, `Diese Zeilen konnte die App nicht lesen:\n${unlesbar.slice(0, 5).join('\n')}`));
+    f.append(frisch.length ? knopf(`${frisch.length} ${frisch.length === 1 ? 'Lauf' : 'Läufe'} übernehmen`, async () => { await schreibeAlles({ laeufe: frisch }); zu(); neu(); meldung(`${frisch.length} ${frisch.length === 1 ? 'Lauf' : 'Läufe'} übernommen`); }, 'haupt') : knopf('Schließen', zu));
   });
 }

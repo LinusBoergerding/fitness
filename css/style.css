@@ -231,9 +231,9 @@ input[type='date'], input[type='time'] { min-width: 0; max-width: 100%; } .feld 
 
 /* Kopfzeile, Gymtag-Zeile, angepinnte Notiz, Steigerungs-Tipp */
 .kopfknoepfe { display: flex; gap: 8px; }
-.gymtag { display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 16px; min-height: 58px; border-radius: 18px; background: var(--flaeche); }
-.gymtag > span:nth-child(2) { display: grid; flex: 1; } .gymtag > .symbol { color: var(--leise); } .gymtag.an > .symbol { color: var(--fertig); }
-.aendern { color: var(--akzent); font-size: 15px; font-weight: 600; }
+.tagesart { display: grid; gap: 8px; } .tagesart .hinweis { text-align: center; font-variant-numeric: tabular-nums; }
+.wochenzeile select { padding-inline: 10px; font-size: 16px; } .intra { display: grid; justify-items: center; gap: 2px; font-size: 12px; color: var(--leise); } .intra input { width: 24px; height: 24px; margin: 0; accent-color: var(--knopf); }
+.wochenzeile { display: grid; grid-template-columns: 28px minmax(0, 1fr) 78px 40px; gap: 8px; align-items: center; padding-block: 5px; }
 .pin { display: flex; align-items: flex-start; gap: 8px; margin-inline: 16px; padding: 9px 12px; min-height: 40px; border-radius: 12px; text-align: left; font-size: 15px; background: color-mix(in srgb, var(--gold) 14%, transparent); color: #ffe2a3; }
 .pin span { white-space: pre-line; } .pin .symbol { width: 18px; height: 18px; margin-top: 1px; }
 .pin.leise { background: none; color: var(--leise); padding-inline: 0; align-items: center; }

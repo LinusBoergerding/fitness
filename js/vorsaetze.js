@@ -4,7 +4,7 @@
 import { alle, speichere, loesche, einstellung, neueId } from './db.js';
 import { h, symbol, knopf, zahlFeld, feld, bogen, frage, meldung, leer } from './ui.js';
 import { zahl, ganz, tag, plusTage, dauer } from './format.js';
-import { gymTage, istGymtag, serie, schnitt } from './auswertung.js';
+import { gymTage, istGymtag, ladeTagesarten, serie, schnitt } from './auswertung.js';
 import { besterSatz, wertung, satzTextLang } from './training.js';
 import { wochenschnitte } from './koerper.js';
 import { HALBMARATHON, besterLauf, hochrechnung } from './laufen.js';
@@ -47,7 +47,7 @@ async function fortschritt(v, d) {
     const trainiert = gymTage(d.trainings), ende = heute > `${JAHR}-12-31` ? `${JAHR}-12-31` : heute;
     let geplant = 0;
     // Heute zählt erst mit, wenn du schon trainiert hast
-    for (let t = BEGINN; t <= ende; t = plusTage(t, 1)) if (istGymtag(t, d.plaene, d.ausnahmen) && (t < heute || trainiert.has(t))) geplant++;
+    for (let t = BEGINN; t <= ende; t = plusTage(t, 1)) if (istGymtag(t, d.arten) && (t < heute || trainiert.has(t))) geplant++;
     const geschafft = [...trainiert].filter((t) => t >= BEGINN && t <= ende).length, n = serie(trainiert);
     return { anteil: geplant ? Math.min(1, geschafft / geplant) : 0, text: `${geschafft} ${geschafft === 1 ? 'Gymtag' : 'Gymtage'} bei ${geplant} geplanten${n ? `, Serie: ${n} ${n === 1 ? 'Woche' : 'Wochen'}` : ''}` };
   }
@@ -62,8 +62,8 @@ async function fortschritt(v, d) {
 }
 
 async function ladeDaten() {
-  const namen = ['gewicht', 'masse', 'erholung', 'uebungen', 'trainings', 'laeufe', 'plaene'], listen = await Promise.all(namen.map(alle));
-  return { ...Object.fromEntries(namen.map((n, i) => [n, listen[i]])), laufziel: await einstellung('laufziel'), ausnahmen: await einstellung('gymAusnahmen', {}) };
+  const namen = ['gewicht', 'masse', 'erholung', 'uebungen', 'trainings', 'laeufe'], listen = await Promise.all(namen.map(alle));
+  return { ...Object.fromEntries(namen.map((n, i) => [n, listen[i]])), laufziel: await einstellung('laufziel'), arten: await ladeTagesarten() };
 }
 
 export function oeffneVorsaetze() {

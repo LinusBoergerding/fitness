@@ -96,7 +96,7 @@ export async function legeStartdatenAn() {
     mahlzeiten: MAHLZEITEN.map(([id, name, z], reihe) => ({ id, name, reihe, zutaten: z.map(([lebensmittelId, menge]) => ({ lebensmittelId, menge })) })),
     einstellungen: [
       { id: 'angelegt', wert: new Date().toISOString() },
-      { id: 'tagesziel', wert: { kcal: 2900, p: 160, f: 60 } },
+      { id: 'tagesziel', wert: { p: 160, f: 60 } },
       { id: 'laufziel', wert: { sekunden: 7200 } },
     ],
   });
@@ -104,9 +104,20 @@ export async function legeStartdatenAn() {
 
 // Einmalige Anpassungen für Daten aus älteren Versionen
 export async function bringeAufStand() {
-  if (await einstellung('datenstand', 1) >= 2) return;
-  const ziel = await einstellung('tagesziel');
-  if (ziel?.kcal === 3200) await setzeEinstellung('tagesziel', { ...ziel, kcal: 2900 });
-  await setzeEinstellung('gymExtra', 114); // Intra-Workout mit 30 g Maltodextrin
-  await setzeEinstellung('datenstand', 2);
+  const stand = await einstellung('datenstand', 1);
+  if (stand < 2) await setzeEinstellung('gymExtra', 114); // Intra-Workout mit 30 g Maltodextrin
+  if (stand < 3) {
+    const tag = (art, kcal = 3000) => ({ art, kcal });
+    await setzeEinstellung('woche', { 1: tag('cardio'), 2: tag('gym'), 3: tag('cardio'), 4: tag('gym'), 5: tag('gym'), 6: tag('ruhe', 2800), 0: tag('ruhe') });
+    await setzeEinstellung('cardioExtra', 200);
+    // Von Hand umgestellte Tage aus Version 1.2 übernehmen
+    const alt = await einstellung('gymAusnahmen', {});
+    await setzeEinstellung('tagAusnahmen', Object.fromEntries(Object.entries(alt).map(([t, gym]) => [t, gym ? 'gym' : 'ruhe'])));
+    await setzeEinstellung('datenstand', 3);
+  }
+  if (stand < 4) {
+    // Mittwoch: 3.300 kcal (3.100 + 200 Cardio) ohne Intra
+    await setzeEinstellung('woche', { ...await einstellung('woche'), 3: { art: 'cardio', kcal: 3100, intra: false } });
+    await setzeEinstellung('datenstand', 4);
+  }
 }

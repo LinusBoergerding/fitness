@@ -1,24 +1,34 @@
 // Auswertungen, die mehrere Reiter brauchen: Gymtag ja/nein, Tagesziel, Serie und Wochenbilanz.
 
-import { alle, einstellung, setzeEinstellung } from './db.js';
+import { einstellung, setzeEinstellung } from './db.js';
 import { tag, plusTage, montag, wochentag, summe } from './format.js';
 
-// ---------- Gymtag und Tagesziel ----------
+// ---------- Tagesart und Tagesziel ----------
 
-// Gymtag ist jeder Wochentag, der in einem Plan als fester Tag steht.
-// Mit "ausnahmen" lässt sich ein einzelner Tag umstellen, z. B. { "2027-01-04": false }.
-export const istGymtag = (t, plaene, ausnahmen = {}) => ausnahmen[t] ?? plaene.some((p) => p.tage.includes(wochentag(t)));
+export const TAGESARTEN = { ruhe: 'Ruhetag', gym: 'Gymtag', cardio: 'Gym + Cardio' };
 
+// woche: für jeden Wochentag (0 = So, 1 = Mo ...) die Tagesart, die Grundkalorien
+// und ob es an Gymtagen Intra gibt (intra: false = ohne)
+// ausnahmen: einzelne umgestellte Tage, z. B. { "2027-01-04": "ruhe" }
+export async function ladeTagesarten() {
+  const [woche, ausnahmen] = await Promise.all([einstellung('woche'), einstellung('tagAusnahmen', {})]);
+  return { woche, ausnahmen };
+}
+export const artAm = (t, { woche, ausnahmen }) => ausnahmen[t] ?? woche[wochentag(t)].art;
+export const istGymtag = (t, arten) => artAm(t, arten) !== 'ruhe';
+
+// Grundkalorien des Wochentags, an Gymtagen plus Intra, mit Cardio noch einmal mehr
 export async function ladeTagesziel(t) {
-  const [ziel, extra, ausnahmen, plaene] = await Promise.all([einstellung('tagesziel'), einstellung('gymExtra', 0), einstellung('gymAusnahmen', {}), alle('plaene')]);
-  const gym = istGymtag(t, plaene, ausnahmen);
-  return { ...ziel, kcal: ziel.kcal + (gym ? extra : 0), gym, extra };
+  const [ziel, intra, extra, arten] = await Promise.all([einstellung('tagesziel'), einstellung('gymExtra', 0), einstellung('cardioExtra', 0), ladeTagesarten()]);
+  const art = artAm(t, arten), { kcal: grund, intra: mitIntra = true } = arten.woche[wochentag(t)];
+  const teile = { grund, intra: art === 'ruhe' || !mitIntra ? 0 : intra, cardio: art === 'cardio' ? extra : 0 };
+  return { p: ziel.p, f: ziel.f, kcal: teile.grund + teile.intra + teile.cardio, art, teile };
 }
 
-export async function stelleGymtagUm(t, gym) {
-  const ausnahmen = { ...await einstellung('gymAusnahmen', {}) }, plaene = await alle('plaene');
-  if (istGymtag(t, plaene) === gym) delete ausnahmen[t]; else ausnahmen[t] = gym;
-  await setzeEinstellung('gymAusnahmen', ausnahmen);
+export async function setzeTagesart(t, art) {
+  const { woche, ausnahmen } = await ladeTagesarten(), neu = { ...ausnahmen };
+  if (woche[wochentag(t)].art === art) delete neu[t]; else neu[t] = art;
+  await setzeEinstellung('tagAusnahmen', neu);
 }
 
 // ---------- Gymtage und Serie ----------

@@ -15,7 +15,7 @@ Alle Eingaben und Bilder liegen nur in der Datenbank (IndexedDB) des Geräts.
 | `js/laufen.js` | Reiter Laufen |
 | `js/kalender.js` | Reiter Kalender: Monat mit Terminen, Jahr, Wochenrückblick |
 | `js/vorsaetze.js` | Vorsätze mit Fortschritt (Symbol oben rechts) |
-| `js/auswertung.js` | Gymtag, Tagesziel, Serie, Schnitte für mehrere Reiter |
+| `js/auswertung.js` | Tagesart, Tagesziel, Serie, Schnitte für mehrere Reiter |
 | `js/einstellungen.js` | Ziele, Farbe, Backup-Knöpfe |
 | `js/backup.js` | Backup schreiben und einlesen |
 | `js/db.js` | einzige Stelle, die mit der Datenbank spricht |
@@ -54,3 +54,11 @@ Regeln, damit keine Daten verloren gehen:
 5. Braucht er eine eigene Tabelle: Anleitung steht als Kommentar in `js/db.js`
 
 Symbole: Lucide (lucide.dev), ISC-Lizenz.
+
+## Läufe aus adidas Running
+
+Der Knopf „Läufe aus Zwischenablage holen“ liest Text, den ein Kurzbefehl kopiert hat. Pro Lauf eine Zeile:
+
+    LAUF | Beginn | Ende | Distanz | Dauer
+
+Beginn und Ende im Format ISO 8601. Die Dauer darf fehlen. Gelesen wird das in `liesLaeufe()` in `js/laufen.js`.

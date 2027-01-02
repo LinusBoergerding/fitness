@@ -4,7 +4,7 @@ import { alle, speichere, loesche, essenAm, schreibeAlles, neueId } from './db.j
 import { h, symbol, symbolKnopf, knopf, zahlFeld, feld, auswahl, bogen, frage, meldung, leer } from './ui.js';
 import { zahl, ganz, tag, plusTage, benannt, summe } from './format.js';
 import { ring } from './diagramme.js';
-import { ladeTagesziel, stelleGymtagUm } from './auswertung.js';
+import { ladeTagesziel, setzeTagesart, TAGESARTEN } from './auswertung.js';
 
 let datum = null; // null = heute
 let ansicht = 'tag';
@@ -51,8 +51,9 @@ export async function zeige(seite, neu) {
 
   seite.append(
     h('div', { class: 'tagwahl' }, symbolKnopf('links', 'Tag zurück', () => springe(-1)), h('b', {}, benannt(t)), symbolKnopf('rechts', 'Tag vor', () => springe(1), { disabled: t >= tag() })),
-    h('button', { type: 'button', class: 'gymtag' + (ziel.gym ? ' an' : ''), 'aria-label': ziel.gym ? 'Gymtag, auf Ruhetag umstellen' : 'Ruhetag, auf Gymtag umstellen', onclick: async () => { await stelleGymtagUm(t, !ziel.gym); neu(); } },
-      symbol(ziel.gym ? 'hantel' : 'mond'), h('span', {}, h('b', {}, ziel.gym ? 'Gymtag' : 'Ruhetag'), h('small', {}, ziel.gym ? `+${ganz(ziel.extra)} kcal für dein Intra` : 'ohne Intra')), h('span', { class: 'aendern' }, 'Ändern')),
+    h('div', { class: 'tagesart' },
+      auswahl(Object.entries(TAGESARTEN), ziel.art, async (art) => { await setzeTagesart(t, art); neu(); }, 'Tagesart'),
+      h('p', { class: 'hinweis' }, [ganz(ziel.teile.grund), ziel.teile.intra && `${ganz(ziel.teile.intra)} Intra`, ziel.teile.cardio && `${ganz(ziel.teile.cardio)} Cardio`].filter(Boolean).join(' + ') + ' kcal')),
     h('section', { class: 'bilanz' },
       ring(s.kcal / ziel.kcal, `${ganz(s.kcal)} von ${ganz(ziel.kcal)} Kalorien`, h('b', {}, ganz(Math.abs(rest))), h('span', {}, rest >= 0 ? 'kcal übrig' : 'kcal drüber')),
       h('dl', { class: 'makros' }, ['p', 'k', 'f'].map((m) => h('div', { class: m },
